@@ -24,6 +24,31 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }
 
+# --- Yuklangan rasmlar ombori ---
+# Render (va ko'p bulut xostinglar) fayl tizimi vaqtinchalik: servis qayta ishga tushganda, deploy bo'lganda
+# yoki bepul tarifda uxlab qolganda diskka yozilgan rasmlar yo'qoladi. Shuning uchun production'da rasmlar
+# S3-mos tashqi omborda saqlanadi (Cloudflare R2, AWS S3, Backblaze B2 ...). S3_BUCKET berilmasa — lokal disk.
+S3_BUCKET = env('S3_BUCKET', default='')
+if S3_BUCKET:
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': S3_BUCKET,
+            'endpoint_url': env('S3_ENDPOINT_URL', default=None),  # R2: https://<account_id>.r2.cloudflarestorage.com
+            'access_key': env('S3_ACCESS_KEY_ID'),
+            'secret_key': env('S3_SECRET_ACCESS_KEY'),
+            'region_name': env('S3_REGION', default='auto'),
+            'signature_version': 's3v4',
+            'default_acl': None,
+            'file_overwrite': False,
+            # Ombor yopiq (private) qoladi: har bir rasm manzili imzolangan va vaqtinchalik.
+            # Ariza rasmlarida mijozning uyi ko'rinadi — ular ochiq internetda turmasligi kerak.
+            'querystring_auth': True,
+            'querystring_expire': env.int('S3_URL_MUDDATI', default=60 * 60 * 6),
+            'object_parameters': {'CacheControl': 'private, max-age=21600'},
+        },
+    }
+
 # --- Xavfsizlik ---
 # Serverda HTTPS odatda reverse proxy'da (nginx, Traefik) tugaydi va Django'ga oddiy HTTP keladi.
 # Proxy "asl so'rov HTTPS edi" degan sarlavhani qo'shadi, Django unga ishonadi.

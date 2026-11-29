@@ -1,10 +1,11 @@
 import uuid
-from pathlib import PurePath
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 from apps.core.models import TimeStampedModel
@@ -83,8 +84,8 @@ class Ariza(TimeStampedModel):
 def ariza_rasmi_yoli(instance, filename):
     """Fayl nomi tasodifiy UUID: asl nom (shaxsiy ma'lumot bo'lishi mumkin) saqlanmaydi va
     manzilni taxmin qilib boshqa mijozlarning rasmlarini ochib bo'lmaydi."""
-    kengaytma = PurePath(filename).suffix.lower()[:5] or '.jpg'
-    return f'arizalar/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{kengaytma}'
+    # Rasm saqlashdan oldin JPEG'ga aylantiriladi (apps/core/rasmlar.py), shuning uchun kengaytma doim .jpg
+    return f'arizalar/{timezone.now():%Y/%m}/{uuid.uuid4().hex}.jpg'
 
 
 class ArizaRasm(models.Model):
@@ -160,3 +161,12 @@ class ArizaTarixi(models.Model):
     def __str__(self):
         eski = Ariza.Status(self.eski_status).label if self.eski_status else '—'
         return f"#{self.ariza_id}: {eski} → {self.get_yangi_status_display()}"
+
+
+@receiver(post_delete, sender=ArizaRasm)
+def ariza_rasmi_faylini_ochir(sender, instance, **kwargs):
+    """Rasm (yoki butun ariza) o'chirilganda fayl omborda qolib ketmasin.
+    Fayl tranzaksiya muvaffaqiyatli tugagandan keyin o'chiriladi."""
+    if instance.rasm:
+        nomi, ombor = instance.rasm.name, instance.rasm.storage
+        transaction.on_commit(lambda: ombor.delete(nomi))

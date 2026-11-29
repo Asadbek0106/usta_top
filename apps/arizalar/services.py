@@ -2,6 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.exceptions import BiznesXatosi
+from apps.core.rasmlar import saqlashga_tayyorla
 
 from . import bildirishnomalar
 from .models import Ariza, ArizaRasm, ArizaTarixi, Sharh
@@ -19,9 +20,12 @@ def tarixga_yoz(ariza, yangi_status, *, eski_status='', kim=None, izoh=''):
 
 
 @transaction.atomic
+@transaction.atomic
 def ariza_yaratish(*, rasmlar=(), **malumot):
+    # Avval hamma rasm tayyorlanadi: bittasi buzuq bo'lsa, ariza ham yaratilmaydi
+    tayyor = [saqlashga_tayyorla(rasm) for rasm in rasmlar]
     ariza = Ariza.objects.create(**malumot)
-    for rasm in rasmlar:
+    for rasm in tayyor:
         ArizaRasm.objects.create(ariza=ariza, rasm=rasm)
     izoh = f"{len(rasmlar)} ta rasm biriktirildi" if rasmlar else ''
     tarixga_yoz(ariza, ariza.status, kim=ariza.mijoz, izoh=izoh)

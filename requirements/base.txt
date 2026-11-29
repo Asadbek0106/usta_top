@@ -6,6 +6,9 @@ drf-spectacular==0.30.0
 django-filter==26.2
 django-unfold==0.110.1
 Pillow==13.0.0
+# Rasmlarni S3-mos omborda saqlash (Cloudflare R2 va h.k.) — config/settings/prod.py
+django-storages[s3]==1.14.6
+boto3==1.44.13
 
 gunicorn==27.0.1
 psycopg[binary]==3.3.9

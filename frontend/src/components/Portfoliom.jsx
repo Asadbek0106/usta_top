@@ -4,6 +4,7 @@ import { api, formaXatolari } from '../api/client'
 import { useSorov } from '../hooks/useSorov'
 import Maydon, { UmumiyXato } from './Maydon'
 import RasmTanlash from './RasmTanlash'
+import { rasmniKichraytir } from './rasmKichraytirish'
 import TekshirilganBelgi from './TekshirilganBelgi'
 import { sana, somda } from './utils'
 import Yuklanmoqda, { XatoBlok } from './Yuklanmoqda'
@@ -330,12 +331,13 @@ function IshTahriri({ ish, xizmatlar, saqlandi, yangilandi, bekor }) {
     }
   }
 
-  const rasmQosh = (e) => {
+  const rasmQosh = async (e) => {
     const fayllar = [...e.target.files]
     e.target.value = ''
     if (!fayllar.length) return
     const body = new FormData()
-    fayllar.forEach((f) => body.append('rasmlar', f))
+    // Telefon rasmlari yuborishdan oldin kichraytiriladi (tezroq yuklanadi, 5 MB chegarasiga urilmaydi)
+    for (const f of await Promise.all(fayllar.map(rasmniKichraytir))) body.append('rasmlar', f)
     rasmAmal(() => api(`/ishlarim/${ish.id}/rasmlar/`, { method: 'POST', body }))
   }
 

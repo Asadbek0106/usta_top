@@ -1,55 +1,27 @@
 """Usta portfoliosi: ishlarni yaratish, rasmlarni tayyorlash va tartiblash."""
-import io
-
 from django.conf import settings
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F, Max
 from django.shortcuts import get_object_or_404
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from apps.core.exceptions import BiznesXatosi
+from apps.core.rasmlar import jpeg, katta_nusxa, rasmni_och
 
 from .models import Ish, IshRasm
 
-KATTA_OLCHAM = (1600, 1600)  # to'liq ekranda ko'rish uchun yetarli, telefondan 4–8 MB keladigan rasm ~300 KB bo'ladi
 KICHIK_OLCHAM = (640, 480)  # galereya va katalog kartochkasi (4:3, markazdan kesiladi)
-
-
-def _jpeg(rasm, sifat):
-    bufer = io.BytesIO()
-    # exif= berilmaydi: GPS koordinatalar, telefon modeli va boshqa metama'lumotlar faylga yozilmaydi
-    rasm.save(bufer, format='JPEG', quality=sifat, optimize=True, progressive=True)
-    return ContentFile(bufer.getvalue(), name='rasm.jpg')
 
 
 def rasmni_tayyorla(fayl):
     """Yuklangan rasmdan ikki JPEG yasaydi: katta (to'liq ko'rish) va kichik (galereya).
 
-    - Telefon rasmni yon tomonga burib saqlaydi va burilishni EXIF'da yozadi: rasm to'g'rilanadi.
-    - EXIF (shu jumladan rasm olingan joyning GPS koordinatasi) butunlay olib tashlanadi:
-      ish mijozning uyida bajarilgan bo'ladi, uning manzili rasm orqali ochilib qolmasligi kerak.
+    Burilish to'g'rilanadi, EXIF (shu jumladan GPS) olib tashlanadi — apps/core/rasmlar.py ga qarang.
+    Ish mijozning uyida bajarilgan bo'ladi, uning manzili rasm orqali ochilib qolmasligi kerak.
     """
-    try:
-        fayl.seek(0)
-        rasm = Image.open(fayl)
-        rasm = ImageOps.exif_transpose(rasm)
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as xato:
-        raise BiznesXatosi("Rasmni o'qib bo'lmadi. JPG, PNG yoki WEBP fayl yuklang.", code='rasm_xato') from xato
-
-    if rasm.mode in ('RGBA', 'LA', 'P'):
-        # Shaffof fon (PNG) oq bilan to'ldiriladi, aks holda JPEG'da qora bo'lib qoladi
-        rasm = rasm.convert('RGBA')
-        fon = Image.new('RGB', rasm.size, (255, 255, 255))
-        fon.paste(rasm, mask=rasm.getchannel('A'))
-        rasm = fon
-    else:
-        rasm = rasm.convert('RGB')
-
-    katta = rasm.copy()
-    katta.thumbnail(KATTA_OLCHAM, Image.Resampling.LANCZOS)
+    rasm = rasmni_och(fayl)
     kichik = ImageOps.fit(rasm, KICHIK_OLCHAM, Image.Resampling.LANCZOS)
-    return _jpeg(katta, 85), _jpeg(kichik, 80)
+    return jpeg(katta_nusxa(rasm), 85), jpeg(kichik, 80)
 
 
 def _rasmlarni_saqla(ish, fayllar):

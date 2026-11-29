@@ -334,6 +334,37 @@ class ArizaRasmTest(BaseAPITestCase):
         self.assertEqual(rasm.status_code, 200)
         self.assertEqual(rasm['Content-Type'], 'image/jpeg')
 
+    def test_rasm_kichraytiriladi_va_exif_ochiriladi(self):
+        """Telefon rasmidagi GPS (mijozning uyi) va ortiqcha hajm saqlanmasligi kerak."""
+        exif = Image.Exif()
+        exif[0x0110] = 'Telefon modeli'  # Model
+        exif[0x8825] = {2: (41.0, 18.0, 0.0), 4: (69.0, 15.0, 0.0)}  # GPSInfo: Toshkent koordinatasi
+        buf = io.BytesIO()
+        Image.new('RGB', (3000, 2000), (10, 120, 60)).save(buf, format='PNG', exif=exif)
+        fayl = SimpleUploadedFile('uy.png', buf.getvalue(), content_type='image/png')
+
+        self.kirish(self.mijoz)
+        javob = self.client.post(ARIZALAR, self.malumot(rasmlar=[fayl]), format='multipart')
+        self.assertEqual(javob.status_code, 201, javob.data)
+
+        saqlangan = ArizaRasm.objects.get()
+        self.assertTrue(saqlangan.rasm.name.endswith('.jpg'))
+        with saqlangan.rasm.open('rb') as f, Image.open(f) as rasm:
+            self.assertEqual(rasm.format, 'JPEG')
+            self.assertLessEqual(max(rasm.size), 1600)
+            self.assertEqual(dict(rasm.getexif()), {})
+
+    def test_ariza_ochirilsa_rasm_fayli_ham_ochadi(self):
+        self.kirish(self.mijoz)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(ARIZALAR, self.malumot(rasmlar=[rasm_fayli()]), format='multipart')
+        rasm = ArizaRasm.objects.get()
+        nomi, ombor = rasm.rasm.name, rasm.rasm.storage
+        self.assertTrue(ombor.exists(nomi))
+        with self.captureOnCommitCallbacks(execute=True):
+            rasm.ariza.delete()
+        self.assertFalse(ombor.exists(nomi))
+
 
 class SharhTest(BaseAPITestCase):
     def setUp(self):
