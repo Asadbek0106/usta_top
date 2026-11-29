@@ -100,9 +100,10 @@ def update_ni_qayta_ishla(update):
     if not kontakt:
         xabar_yubor(
             chat_id,
-            "Assalomu alaykum! Bu bot <b>Usta</b> saytida telefon raqamingizni tasdiqlaydi: ro'yxatdan "
-            "o'tish yoki unutilgan parolni tiklash uchun.\n\nPastdagi <b>📱 Raqamni yuborish</b> tugmasini "
-            "bosing — bot sizga 6 xonali kod beradi.",
+            "Assalomu alaykum! Bu <b>Usta</b> sayti boti.\n\n"
+            "• Ro'yxatdan o'tish yoki parolni tiklash uchun kod beradi.\n"
+            "• Arizalaringiz bo'yicha xabar yuboradi: yangi ariza, narx taklifi, ish bajarildi.\n\n"
+            "Pastdagi <b>📱 Raqamni yuborish</b> tugmasini bosing.",
             KONTAKT_KLAVIATURASI,
         )
         return
@@ -118,12 +119,10 @@ def update_ni_qayta_ishla(update):
                     KLAVIATURANI_OLIB_TASHLA)
         return
 
-    # Raqam ro'yxatdan o'tgan bo'lsa, kod parolni tiklash uchun beriladi
-    maqsad = (
-        TelefonTasdiq.Maqsad.TIKLASH
-        if User.objects.filter(telefon=telefon, is_active=True).exists()
-        else TelefonTasdiq.Maqsad.ROYXAT
-    )
+    # Raqam ro'yxatdan o'tgan bo'lsa: Telegram akkaunt bildirishnomalar uchun ulanadi va
+    # kod parolni tiklash uchun beriladi. Telegram raqamni o'zi tasdiqlagani uchun bu xavfsiz.
+    ulandi = User.objects.filter(telefon=telefon, is_active=True).update(telegram_chat_id=chat_id) > 0
+    maqsad = TelefonTasdiq.Maqsad.TIKLASH if ulandi else TelefonTasdiq.Maqsad.ROYXAT
 
     oxirgi_10_daqiqa = timezone.now() - timedelta(minutes=10)
     yaqindagi_kodlar = TelefonTasdiq.objects.filter(chat_id=chat_id, yaratilgan__gte=oxirgi_10_daqiqa).count()
@@ -138,10 +137,11 @@ def update_ni_qayta_ishla(update):
     daqiqa = int(settings.TASDIQ_KOD_MUDDATI.total_seconds() // 60)
     if maqsad == TelefonTasdiq.Maqsad.TIKLASH:
         matn = (
-            f"{telefon} raqami saytda ro'yxatdan o'tgan.\n\n"
-            f"Parolni tiklash kodi: <code>{tasdiq.kod}</code>\n\n"
+            "✅ <b>Telegram ulandi.</b> Endi arizalaringiz bo'yicha xabarlar shu yerga keladi. "
+            "Ularni saytdagi <b>Arizalarim</b> sahifasida o'chirib qo'yish mumkin.\n\n"
+            f"Parolni unutgan bo'lsangiz, {telefon} uchun tiklash kodi: <code>{tasdiq.kod}</code>\n\n"
             f"Uni saytdagi <b>Parolni tiklash</b> sahifasiga kiriting. Kod {daqiqa} daqiqa amal qiladi.\n"
-            "Agar parolni tiklamoqchi bo'lmasangiz, bu xabarga e'tibor bermang.\n\nKodni hech kimga bermang."
+            "Parolni tiklamoqchi bo'lmasangiz, kodga e'tibor bermang.\n\nKodni hech kimga bermang."
         )
     else:
         matn = (

@@ -5,7 +5,7 @@ from django.db.models import Avg, Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
-from apps.arizalar.models import Ariza, Sharh
+from apps.arizalar.models import Ariza, ArizaTarixi, Sharh
 
 OYLAR = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
 
@@ -106,3 +106,31 @@ def usta_statistikasi(usta, oylar_soni=6):
             .values_list('kategoriya__nomi', 'soni')
         ],
     }
+
+
+# Javob tezligi kamida shuncha arizadan hisoblanadi: bitta-ikkita tasodifiy holat ustani yomon ko'rsatmasin
+JAVOB_VAQTI_KAMIDA = 3
+JAVOB_VAQTI_OXIRGI = 20
+
+
+def javob_vaqti_daqiqa(usta):
+    """Usta odatda necha daqiqada narx aytadi: oxirgi arizalardagi birinchi taklifgacha vaqtning medianasi.
+
+    O'rtacha emas, mediana: bitta unutilgan ariza (3 kun) ustaning odatdagi tezligini buzib ko'rsatmaydi.
+    Yetarli ma'lumot bo'lmasa None.
+    """
+    takliflar = (
+        ArizaTarixi.objects
+        .filter(ariza__usta=usta, yangi_status=Ariza.Status.NARX_TAKLIF, eski_status=Ariza.Status.YANGI)
+        .order_by('-ariza_id', 'vaqt')
+        .values_list('ariza_id', 'vaqt', 'ariza__yaratilgan')
+    )
+    birinchi = {}
+    for ariza_id, vaqt, yaratilgan in takliflar[:JAVOB_VAQTI_OXIRGI * 3]:
+        birinchi.setdefault(ariza_id, (vaqt - yaratilgan).total_seconds() / 60)
+    daqiqalar = sorted(max(d, 0) for d in list(birinchi.values())[:JAVOB_VAQTI_OXIRGI])
+    if len(daqiqalar) < JAVOB_VAQTI_KAMIDA:
+        return None
+    orta = len(daqiqalar) // 2
+    mediana = daqiqalar[orta] if len(daqiqalar) % 2 else (daqiqalar[orta - 1] + daqiqalar[orta]) / 2
+    return round(mediana)

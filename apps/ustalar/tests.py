@@ -293,7 +293,8 @@ class UstaFiltrVaTartibTest(BaseAPITestCase):
         # N+1 muammosidan himoya: 3 ta usta bo'lsa ham, 13 ta bo'lsa ham so'rovlar soni bir xil.
         for i in range(10):
             usta_yarat(f'+99890100{i:04d}', shahar=self.shahar, kategoriyalar=[self.santexnik, self.elektrik])
-        with self.assertNumQueries(3):  # COUNT + ustalar (JOIN) + kategoriyalar (prefetch)
+        # COUNT + ustalar (JOIN) + kategoriyalar (prefetch) + portfolio ishlari (prefetch)
+        with self.assertNumQueries(4):
             javob = self.client.get(USTALAR)
         self.assertEqual(javob.data['count'], 13)
 
@@ -346,7 +347,7 @@ class SevimliTest(BaseAPITestCase):
 
     def test_royxat_sorovlar_soni_ozgarmaydi(self):
         self.kirish(self.mijoz)
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):
             self.client.get(USTALAR)
 
 

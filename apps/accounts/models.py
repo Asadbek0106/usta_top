@@ -19,6 +19,14 @@ class User(AbstractUser):
         validators=[telefon_validator],
     )
 
+    # Telegram bildirishnomalari. chat_id bot foydalanuvchining o'z raqamini (kontakt) olganda yoziladi:
+    # Telegram raqamni o'zi tasdiqlagan bo'ladi, shuning uchun begona odam xabarlarni o'ziga ulab ololmaydi.
+    telegram_chat_id = models.BigIntegerField("Telegram chat ID", null=True, blank=True, editable=False)
+    bildirishnomalar = models.BooleanField(
+        "Telegram bildirishnomalari", default=True,
+        help_text="O'chirilsa, ariza holati o'zgarganda Telegram'ga xabar yuborilmaydi.",
+    )
+
     USERNAME_FIELD = 'telefon'
     REQUIRED_FIELDS = []
 

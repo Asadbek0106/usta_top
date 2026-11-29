@@ -1,7 +1,12 @@
+import uuid
+
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Avg, Count, OuterRef, Subquery
-from django.db.models.functions import Round
+from django.db.models.functions import Coalesce, Round
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.utils import timezone
 
 from apps.core.models import TimeStampedModel
 
@@ -40,6 +45,18 @@ class UstaQuerySet(models.QuerySet):
         return self.annotate(
             reyting=Round(Avg('arizalar__sharh__baho'), 1),
             sharhlar_soni=Count('arizalar__sharh', distinct=True),
+        )
+
+    def ishonch_bilan(self):
+        """Ishonch ko'rsatkichlari: bajarilgan arizalar va portfolio ishlari soni."""
+        from apps.arizalar.models import Ariza  # aylanma import bo'lmasligi uchun
+
+        def soni(qs):
+            return Coalesce(Subquery(qs.order_by().values('usta').annotate(n=Count('pk')).values('n')), 0)
+
+        return self.annotate(
+            bajarilgan_soni=soni(Ariza.objects.filter(usta=OuterRef('pk'), status=Ariza.Status.BAJARILDI)),
+            ishlar_soni=soni(Ish.objects.filter(usta=OuterRef('pk'), yashirilgan=False)),
         )
 
     def narx_bilan(self):
@@ -116,3 +133,89 @@ class Sevimli(models.Model):
 
     def __str__(self):
         return f"{self.user} ♥ {self.usta}"
+
+
+def portfolio_rasm_yoli(instance, filename):
+    """Rasm har doim JPEG'ga qayta saqlanadi, nomi tasodifiy: asl fayl nomi (shaxsiy bo'lishi mumkin) saqlanmaydi."""
+    return f'portfolio/{timezone.now():%Y/%m}/{uuid.uuid4().hex}.jpg'
+
+
+def portfolio_kichik_yoli(instance, filename):
+    return f'portfolio/{timezone.now():%Y/%m}/{uuid.uuid4().hex}_k.jpg'
+
+
+class IshQuerySet(models.QuerySet):
+    def korinadigan(self):
+        return self.filter(yashirilgan=False)
+
+
+class Ish(TimeStampedModel):
+    """Ustaning portfoliosidagi bajargan ishi: mijoz usta tanlashda shunga qaraydi.
+
+    Ish platformadagi bajarilgan arizaga bog'langan bo'lsa, u "platforma orqali bajarilgan" deb
+    ko'rsatiladi: bu usta internetdan olingan rasmni qo'ymaganining eng ishonchli belgisi.
+    """
+
+    usta = models.ForeignKey(Usta, on_delete=models.CASCADE, related_name='ishlar')
+    kategoriya = models.ForeignKey(Kategoriya, on_delete=models.PROTECT, related_name='ishlar')
+    sarlavha = models.CharField("Sarlavha", max_length=120)
+    tavsif = models.TextField("Tavsif", blank=True)
+    narx = models.DecimalField("Narxi", max_digits=12, decimal_places=2, null=True, blank=True)
+    ariza = models.OneToOneField(
+        'arizalar.Ariza', on_delete=models.SET_NULL, null=True, blank=True, related_name='portfolio_ishi',
+        verbose_name="Bog'langan ariza",
+    )
+    tartib = models.PositiveIntegerField("Tartib", default=0)
+    yashirilgan = models.BooleanField(
+        "Yashirilgan", default=False, help_text="Admin yashirsa, ish usta sahifasida ko'rinmaydi.",
+    )
+
+    objects = IshQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Portfolio ishi"
+        verbose_name_plural = "Portfolio ishlari"
+        ordering = ['tartib', '-yaratilgan']
+        indexes = [models.Index(fields=['usta', 'yashirilgan', 'tartib'])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(narx__isnull=True) | models.Q(narx__gte=0), name='ish_narx_manfiy_emas',
+            ),
+        ]
+
+    def __str__(self):
+        return self.sarlavha
+
+    @property
+    def tasdiqlangan(self):
+        return self.ariza_id is not None
+
+
+class IshRasm(models.Model):
+    ish = models.ForeignKey(Ish, on_delete=models.CASCADE, related_name='rasmlar')
+    rasm = models.ImageField("Rasm", upload_to=portfolio_rasm_yoli)
+    kichik = models.ImageField("Kichik nusxa", upload_to=portfolio_kichik_yoli)
+    tartib = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Ish rasmi"
+        verbose_name_plural = "Ish rasmlari"
+        ordering = ['tartib', 'pk']
+
+    def __str__(self):
+        return f"{self.ish} rasmi"
+
+
+@receiver(post_delete, sender=IshRasm)
+def ish_rasmi_fayllarini_ochir(sender, instance, **kwargs):
+    """Rasm (yoki butun ish, yoki usta) o'chirilganda fayllar diskda qolib ketmasin.
+
+    Fayl tranzaksiya muvaffaqiyatli tugagandan keyin o'chiriladi: o'chirish bekor bo'lsa, fayl ham qoladi.
+    """
+    fayllar = [f for f in (instance.rasm, instance.kichik) if f]
+
+    def ochir():
+        for fayl in fayllar:
+            fayl.storage.delete(fayl.name)
+
+    transaction.on_commit(ochir)

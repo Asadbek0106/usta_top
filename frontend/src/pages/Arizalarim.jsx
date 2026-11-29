@@ -7,6 +7,7 @@ import { Yulduzlar } from '../components/Reyting'
 import { RasmlarGalereyasi } from '../components/RasmTanlash'
 import Sahifalash from '../components/Sahifalash'
 import StatusBelgi from '../components/StatusBelgi'
+import TelegramBildirishnoma from '../components/TelegramBildirishnoma'
 import UstaJavobi from '../components/UstaJavobi'
 import { sana, somda } from '../components/utils'
 import Yuklanmoqda, { XatoBlok } from '../components/Yuklanmoqda'
@@ -48,8 +49,12 @@ export default function Arizalarim() {
 
   return (
     <div className="arizalar-sahifa">
-      <h1>Arizalarim</h1>
+      <div className="sahifa-tepa">
+        <h1>Arizalarim</h1>
+        {user.telegram_ulangan && <TelegramBildirishnoma />}
+      </div>
       {xabar && <p className="xabar xabar--ok" role="status">{xabar}</p>}
+      {!user.telegram_ulangan && <TelegramBildirishnoma />}
 
       <div className="arizalar-sahifa__filtr">
         {user.usta_mi ? (

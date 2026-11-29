@@ -117,6 +117,29 @@ class RegisterTest(APITestCase):
         self.assertFalse(user.is_superuser)
 
 
+class BildirishnomaSozlamaTest(APITestCase):
+    def setUp(self):
+        self.user = foydalanuvchi_yarat('+998901234567')
+        self.client.force_authenticate(self.user)
+
+    def test_telegram_ulanmagan(self):
+        javob = self.client.get(ME)
+        self.assertFalse(javob.data['telegram_ulangan'])
+        self.assertTrue(javob.data['bildirishnomalar'])
+
+    def test_bildirishnomani_ochirish(self):
+        self.user.telegram_chat_id = 123
+        self.user.save(update_fields=['telegram_chat_id'])
+        javob = self.client.patch(ME, {'bildirishnomalar': False}, format='json')
+        self.assertEqual(javob.status_code, 200)
+        self.assertTrue(javob.data['telegram_ulangan'])
+        self.assertFalse(User.objects.get().bildirishnomalar)
+
+    def test_chat_id_ni_ozgartirib_bolmaydi(self):
+        self.client.patch(ME, {'telegram_chat_id': 999, 'telegram_ulangan': True}, format='json')
+        self.assertIsNone(User.objects.get().telegram_chat_id)
+
+
 class LoginTest(APITestCase):
     def setUp(self):
         cache.clear()
@@ -289,6 +312,17 @@ class TelegramTasdiqlashTest(APITestCase):
     def test_chet_el_raqami_qabul_qilinmaydi(self, xabar_yubor):
         self.webhook(kontakt_update('+79161234567'))
         self.assertFalse(TelefonTasdiq.objects.exists())
+
+    def test_royxatdan_otganda_telegram_bildirishnoma_uchun_ulanadi(self, xabar_yubor):
+        self.webhook(kontakt_update('+998901234567', chat_id=555))
+        self.assertEqual(self.royxat(TelefonTasdiq.objects.get().kod).status_code, 201)
+        self.assertEqual(User.objects.get().telegram_chat_id, 555)
+
+    def test_royxatdan_otgan_foydalanuvchi_botga_raqam_yuborsa_ulanadi(self, xabar_yubor):
+        foydalanuvchi_yarat('+998901234567')
+        self.webhook(kontakt_update('+998901234567', chat_id=777))
+        self.assertEqual(User.objects.get().telegram_chat_id, 777)
+        self.assertIn('Telegram ulandi', xabar_yubor.call_args.args[1])
 
     def test_royxatdan_otgan_raqamga_tiklash_kodi_beriladi(self, xabar_yubor):
         foydalanuvchi_yarat('+998901234567')

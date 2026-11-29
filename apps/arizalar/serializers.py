@@ -9,9 +9,13 @@ from .models import Ariza, ArizaRasm, ArizaTarixi, Sharh
 
 
 class SharhSerializer(serializers.ModelSerializer):
+    # Ishonch uchun sharh muallifining faqat ismi (familiya va telefon emas) va ish turi ko'rsatiladi
+    mijoz = serializers.CharField(source='ariza.mijoz.first_name', read_only=True)
+    ish = serializers.CharField(source='ariza.kategoriya.nomi', read_only=True)
+
     class Meta:
         model = Sharh
-        fields = ('id', 'baho', 'matn', 'usta_javobi', 'javob_vaqti', 'yaratilgan')
+        fields = ('id', 'baho', 'matn', 'mijoz', 'ish', 'usta_javobi', 'javob_vaqti', 'yaratilgan')
         read_only_fields = ('usta_javobi', 'javob_vaqti')
 
 

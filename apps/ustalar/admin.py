@@ -1,10 +1,11 @@
 from django.contrib import admin, messages
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action, display
 
-from .models import Kategoriya, Sevimli, Shahar, Usta, Xizmat
+from .models import Ish, IshRasm, Kategoriya, Sevimli, Shahar, Usta, Xizmat
 
 
 @admin.register(Shahar)
@@ -33,6 +34,33 @@ class XizmatInline(TabularInline):
     tab = True  # usta sahifasida alohida "Xizmatlar" tabi
 
 
+def _rasm_korinishi(url, eni=96, boyi=72):
+    return format_html(
+        '<a href="{0}" target="_blank" rel="noopener"><img src="{0}" alt="" '
+        'style="height:{1}px;width:{2}px;object-fit:cover;border-radius:6px"></a>',
+        url, boyi, eni,
+    )
+
+
+class IshInline(TabularInline):
+    """Usta sahifasida "Portfolio" tabi: admin ishni ko'rib, kerak bo'lsa yashiradi."""
+
+    model = Ish
+    extra = 0
+    tab = True
+    fields = ('muqova', 'sarlavha', 'kategoriya', 'ariza', 'yashirilgan')
+    readonly_fields = ('muqova', 'sarlavha', 'kategoriya', 'ariza')
+    show_change_link = True
+
+    def has_add_permission(self, request, obj=None):
+        return False  # ishni faqat usta qo'shadi: rasmlar kichraytirilishi va EXIF tozalanishi kerak
+
+    @display(description="Rasm")
+    def muqova(self, obj):
+        rasm = obj.rasmlar.first()
+        return _rasm_korinishi(rasm.kichik.url) if rasm else '—'
+
+
 @admin.register(Usta)
 class UstaAdmin(ModelAdmin):
     list_display = ('usta', 'shahar', 'holat', 'reyting', 'sharhlar_soni', 'yaratilgan')
@@ -46,7 +74,7 @@ class UstaAdmin(ModelAdmin):
         (None, {'fields': ('user', 'shahar', 'tavsif', 'tasdiqlangan')}),
         ("Sanalar", {'fields': ('yaratilgan', 'yangilangan'), 'classes': ('collapse',)}),
     )
-    inlines = [XizmatInline]
+    inlines = [XizmatInline, IshInline]
     actions = ['tasdiqlash', 'tasdiqni_bekor_qilish']
     actions_detail = ['tasdiqlash_sahifada']
     warn_unsaved_form = True
@@ -100,3 +128,56 @@ class SevimliAdmin(ModelAdmin):
     list_select_related = ('user', 'usta__user')
     search_fields = ('user__telefon', 'usta__user__telefon')
     autocomplete_fields = ('user', 'usta')
+
+
+class IshRasmInline(TabularInline):
+    model = IshRasm
+    extra = 0
+    tab = True
+    fields = ('korinish', 'tartib')
+    readonly_fields = ('korinish',)
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @display(description="Rasm")
+    def korinish(self, obj):
+        return _rasm_korinishi(obj.rasm.url, 160, 120) if obj.rasm else '—'
+
+
+@admin.register(Ish)
+class IshAdmin(ModelAdmin):
+    list_display = ('ish', 'usta', 'kategoriya', 'manba', 'holat', 'yaratilgan')
+    list_filter = ('yashirilgan', 'kategoriya', ('ariza', admin.EmptyFieldListFilter))
+    list_filter_submit = True
+    search_fields = ('sarlavha', 'usta__user__first_name', 'usta__user__last_name', 'usta__user__telefon')
+    list_select_related = ('usta__user', 'kategoriya')
+    readonly_fields = ('usta', 'ariza', 'yaratilgan', 'yangilangan')
+    fields = ('usta', 'kategoriya', 'sarlavha', 'tavsif', 'narx', 'ariza', 'yashirilgan', 'yaratilgan')
+    inlines = [IshRasmInline]
+    actions = ['yashirish', 'korsatish']
+
+    def has_add_permission(self, request):
+        return False
+
+    @display(description="Ish", header=True)
+    def ish(self, obj):
+        return obj.sarlavha, f"{obj.rasmlar.count()} ta rasm"
+
+    @display(description="Manba", label={"Platformada bajarilgan": 'success', "Usta yuklagan": 'info'})
+    def manba(self, obj):
+        return "Platformada bajarilgan" if obj.ariza_id else "Usta yuklagan"
+
+    @display(description="Holat", ordering='yashirilgan', label={"Ko'rinadi": 'success', "Yashirilgan": 'danger'})
+    def holat(self, obj):
+        return "Yashirilgan" if obj.yashirilgan else "Ko'rinadi"
+
+    @action(description="Yashirish (usta sahifasidan olib tashlash)", icon='visibility_off')
+    def yashirish(self, request, queryset):
+        soni = queryset.update(yashirilgan=True)
+        self.message_user(request, f"{soni} ta ish yashirildi.", messages.WARNING)
+
+    @action(description="Qayta ko'rsatish", icon='visibility')
+    def korsatish(self, request, queryset):
+        soni = queryset.update(yashirilgan=False)
+        self.message_user(request, f"{soni} ta ish yana ko'rinadi.", messages.SUCCESS)

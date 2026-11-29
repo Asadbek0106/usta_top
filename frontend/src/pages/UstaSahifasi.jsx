@@ -3,13 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { api, formaXatolari } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import IshGalereyasi from '../components/IshGalereyasi'
 import Maydon, { UmumiyXato } from '../components/Maydon'
 import RasmTanlash from '../components/RasmTanlash'
-import Reyting, { Yulduzlar } from '../components/Reyting'
+import { Yulduzlar } from '../components/Reyting'
 import Sahifalash from '../components/Sahifalash'
 import SevimliTugma from '../components/SevimliTugma'
+import TekshirilganBelgi from '../components/TekshirilganBelgi'
 import UstaJavobi from '../components/UstaJavobi'
-import { sana, somda } from '../components/utils'
+import { boshHarflar, javobVaqtiMatni, oyYil, sana, somda } from '../components/utils'
 import Yuklanmoqda, { XatoBlok } from '../components/Yuklanmoqda'
 import { useSarlavha } from '../hooks/useSarlavha'
 import { useSorov } from '../hooks/useSorov'
@@ -25,6 +27,8 @@ function UstaTafsiloti({ id }) {
   const { data: usta, xato, qaytaYukla, ozgartir } = useSorov(`/ustalar/${id}/`)
   const [sahifa, setSahifa] = useState(1)
   const sharhlar = useSorov(usta ? `/ustalar/${id}/sharhlar/` : null, { page: sahifa > 1 ? sahifa : '' })
+  // Portfolio faqat bor bo'lsa so'raladi: ishi yo'q ustada bo'lim umuman ko'rinmaydi
+  const ishlar = useSorov(usta?.ishlar_soni > 0 ? `/ustalar/${id}/ishlar/` : null)
   useSarlavha(usta?.ism ?? (xato?.status === 404 ? 'Usta topilmadi' : 'Usta'))
 
   if (xato?.status === 404) {
@@ -39,59 +43,118 @@ function UstaTafsiloti({ id }) {
   if (xato) return <XatoBlok xato={xato} qaytaUrinish={qaytaYukla} />
   if (!usta) return <Yuklanmoqda />
 
+  const engArzon = usta.xizmatlar.length ? Math.min(...usta.xizmatlar.map((x) => Number(x.narx_dan))) : null
+  const engKopTajriba = usta.xizmatlar.length ? Math.max(...usta.xizmatlar.map((x) => x.tajriba)) : 0
+  const javobVaqti = javobVaqtiMatni(usta.javob_vaqti)
+
   return (
     <div className="usta-sahifa">
       <Link to="/" className="orqaga">Barcha ustalar</Link>
 
       <header className="usta-sahifa__tepa">
-        <div>
+        <span className="avatar avatar--katta" aria-hidden="true">{boshHarflar(usta.ism)}</span>
+        <div className="usta-sahifa__kim">
           <h1>{usta.ism || 'Ismsiz usta'}</h1>
-          <p className="usta-sahifa__shahar">{usta.shahar.nomi}</p>
-        </div>
-        <div className="usta-sahifa__belgilar">
-          {user && user.telefon !== usta.telefon && (
-            <SevimliTugma ustaId={usta.id} sevimli={usta.sevimli} ozgardi={(v) => ozgartir((u) => ({ ...u, sevimli: v }))} />
+          <p className="usta-sahifa__shahar">
+            <TekshirilganBelgi matnli />
+            <span>{usta.shahar.nomi}</span>
+            <span>{usta.xizmatlar.map((x) => x.kategoriya.nomi).join(', ')}</span>
+            {usta.yaratilgan && <span>{oyYil(usta.yaratilgan)}dan beri platformada</span>}
+          </p>
+          {javobVaqti && (
+            <p className="usta-sahifa__javob">
+              <span className="usta-sahifa__javob-nuqta" aria-hidden="true" />
+              Odatda {javobVaqti} narx aytadi
+            </p>
           )}
-          <Reyting qiymat={usta.reyting} soni={usta.sharhlar_soni} />
         </div>
+        {user && user.telefon !== usta.telefon && (
+          <div className="usta-sahifa__belgilar">
+            <SevimliTugma ustaId={usta.id} sevimli={usta.sevimli} ozgardi={(v) => ozgartir((u) => ({ ...u, sevimli: v }))} />
+          </div>
+        )}
       </header>
 
-      {usta.tavsif && <p className="usta-sahifa__tavsif">{usta.tavsif}</p>}
+      <dl className="korsatkichlar">
+        <div>
+          <dt>Reyting</dt>
+          <dd>
+            {usta.reyting !== null
+              ? <>{Number(usta.reyting).toFixed(1)} <Yulduzlar baho={usta.reyting} /></>
+              : 'Yangi usta'}
+            {usta.sharhlar_soni > 0 && <small>{usta.sharhlar_soni} ta sharh</small>}
+          </dd>
+        </div>
+        <div>
+          <dt>Platformada bajargan</dt>
+          <dd>{usta.bajarilgan_soni > 0 ? `${usta.bajarilgan_soni} ta ish` : 'Hali yo\'q'}</dd>
+        </div>
+        <div>
+          <dt>Tajriba</dt>
+          <dd>{engKopTajriba ? `${engKopTajriba} yil` : '1 yildan kam'}</dd>
+        </div>
+        <div>
+          <dt>Narxlar</dt>
+          <dd>{engArzon !== null ? `${somda(engArzon)} dan` : '—'}</dd>
+        </div>
+      </dl>
 
       <div className="usta-sahifa__ustunlar">
         <div>
-          <h2>Xizmatlar va narxlar</h2>
-          <div className="jadval-ora">
-            <table className="jadval">
-              <thead>
-                <tr><th scope="col">Ish turi</th><th scope="col">Narxi</th><th scope="col">Tajriba</th></tr>
-              </thead>
-              <tbody>
-                {usta.xizmatlar.map((x) => (
-                  <tr key={x.id}>
-                    <td>{x.kategoriya.nomi}</td>
-                    <td>{somda(x.narx_dan)} dan</td>
-                    <td>{x.tajriba ? `${x.tajriba} yil` : '1 yildan kam'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {usta.tavsif && (
+            <section className="usta-bolim">
+              <h2>Usta haqida</h2>
+              <p className="usta-sahifa__tavsif">{usta.tavsif}</p>
+            </section>
+          )}
 
-          <h2>Mijozlar fikri</h2>
-          <XatoBlok xato={sharhlar.xato} qaytaUrinish={sharhlar.qaytaYukla} />
-          {sharhlar.data?.count === 0 && <p className="xira">Bu usta hali baholanmagan.</p>}
-          <ul className={`sharhlar${sharhlar.yangilanmoqda ? ' ustalar--yangilanmoqda' : ''}`}>
-            {sharhlar.data?.results.map((s) => (
-              <li key={s.id}>
-                <Yulduzlar baho={s.baho} />
-                {s.matn && <p>{s.matn}</p>}
-                <small className="xira"><time dateTime={s.yaratilgan}>{sana(s.yaratilgan)}</time></small>
-                {s.usta_javobi && <UstaJavobi matn={s.usta_javobi} vaqt={s.javob_vaqti} />}
-              </li>
-            ))}
-          </ul>
-          {sharhlar.data && <Sahifalash sahifa={sahifa} jami={sharhlar.data.count} ozgartir={setSahifa} />}
+          {usta.ishlar_soni > 0 && (
+            <section className="usta-bolim" aria-labelledby="ishlar-sarlavha">
+              <h2 id="ishlar-sarlavha">Bajargan ishlari <span className="xira">({usta.ishlar_soni})</span></h2>
+              <XatoBlok xato={ishlar.xato} qaytaUrinish={ishlar.qaytaYukla} />
+              {ishlar.data ? <IshGalereyasi ishlar={ishlar.data} /> : !ishlar.xato && <IshlarSkeleti soni={usta.ishlar_soni} />}
+            </section>
+          )}
+
+          <section className="usta-bolim">
+            <h2>Xizmatlar va narxlar</h2>
+            <ul className="xizmatlar-royxat">
+              {usta.xizmatlar.map((x) => (
+                <li key={x.id}>
+                  <span className="xizmatlar-royxat__nomi">{x.kategoriya.nomi}</span>
+                  <span className="xira">{x.tajriba ? `${x.tajriba} yil tajriba` : '1 yildan kam tajriba'}</span>
+                  <strong>{somda(x.narx_dan)} dan</strong>
+                </li>
+              ))}
+            </ul>
+            <p className="xira xizmatlar-royxat__izoh">
+              Bu boshlang'ich narx. Aniq narxni usta arizangiz va rasmlarga qarab aytadi.
+            </p>
+          </section>
+
+          <section className="usta-bolim">
+            <h2>Mijozlar fikri{usta.sharhlar_soni > 0 && <span className="xira"> ({usta.sharhlar_soni})</span>}</h2>
+            <XatoBlok xato={sharhlar.xato} qaytaUrinish={sharhlar.qaytaYukla} />
+            {sharhlar.data?.count === 0 && <p className="xira">Bu usta hali baholanmagan.</p>}
+            <ul className={`sharhlar${sharhlar.yangilanmoqda ? ' ustalar--yangilanmoqda' : ''}`}>
+              {sharhlar.data?.results.map((s) => (
+                <li key={s.id}>
+                  <div className="sharh__tepa">
+                    <span className="avatar avatar--kichik avatar--och" aria-hidden="true">{boshHarflar(s.mijoz)}</span>
+                    <span>
+                      <strong>{s.mijoz || 'Mijoz'}</strong>
+                      <small className="xira">{s.ish ? `${s.ish}, ` : ''}<time dateTime={s.yaratilgan}>{sana(s.yaratilgan)}</time></small>
+                    </span>
+                    <Yulduzlar baho={s.baho} />
+                  </div>
+                  <p className="sharh__tasdiq">Platforma orqali bajarilgan ish</p>
+                  {s.matn && <p>{s.matn}</p>}
+                  {s.usta_javobi && <UstaJavobi matn={s.usta_javobi} vaqt={s.javob_vaqti} />}
+                </li>
+              ))}
+            </ul>
+            {sharhlar.data && <Sahifalash sahifa={sahifa} jami={sharhlar.data.count} ozgartir={setSahifa} />}
+          </section>
         </div>
 
         <ArizaFormasi usta={usta} />
@@ -114,9 +177,11 @@ function ArizaFormasi({ usta }) {
   if (!user) {
     return (
       <aside className="ariza-forma">
-        <h2>Ustaga ariza qoldirish</h2>
-        <p>Ariza yuborish uchun tizimga kiring.</p>
-        <Link to="/kirish" state={{ keyin: `/ustalar/${usta.id}` }} className="tugma tugma--asosiy">Kirish</Link>
+        <h2>Ariza qoldirish</h2>
+        <p className="ariza-forma__lid">Ishni tasvirlab, rasm biriktirasiz. Usta ularni ko'rib, narx aytadi.</p>
+        <Link to="/kirish" state={{ keyin: `/ustalar/${usta.id}` }} className="tugma tugma--asosiy tugma--keng">Ariza yozish uchun kirish</Link>
+        <p className="xira ariza-forma__past">Hisobingiz yo'qmi? <Link to="/royxatdan-otish">Ro'yxatdan o'ting</Link></p>
+        <TolovIzohi />
       </aside>
     )
   }
@@ -167,8 +232,7 @@ function ArizaFormasi({ usta }) {
 
   return (
     <aside className="ariza-forma">
-      <h2>Ustaga ariza qoldirish</h2>
-      <p className="xira">Telefon: <a href={`tel:${usta.telefon}`}>{usta.telefon}</a></p>
+      <h2>Ariza qoldirish</h2>
       <form onSubmit={yuborish} noValidate>
         <UmumiyXato xatolar={xatolar} />
         <Maydon nomi="kategoriya" yorliq="Ish turi" xatolar={xatolar}>
@@ -188,7 +252,30 @@ function ArizaFormasi({ usta }) {
         <button type="submit" className="tugma tugma--asosiy tugma--keng" disabled={yuborilmoqda}>
           {yuborilmoqda ? 'Yuborilmoqda…' : 'Ariza yuborish'}
         </button>
+        <TolovIzohi />
       </form>
     </aside>
+  )
+}
+
+// Ariza yuborishdan oldingi asosiy savollarga javob: qancha, qachon va qanday to'lanadi
+function TolovIzohi() {
+  return (
+    <ul className="tolov-izohi">
+      <li>Ariza yuborish bepul, hech narsa to'lamaysiz.</li>
+      <li>Narxni usta aytadi, siz rozi bo'lmaguningizcha ish boshlanmaydi.</li>
+      <li>To'lov ish bajarilgach, ustaga naqd yoki karta orqali.</li>
+      <li>Manzilingizni faqat shu usta ko'radi.</li>
+    </ul>
+  )
+}
+
+function IshlarSkeleti({ soni }) {
+  return (
+    <ul className="ishlar" aria-hidden="true">
+      {Array.from({ length: Math.min(soni, 3) }, (_, i) => (
+        <li key={i}><span className="ish-karta"><span className="ish-karta__rasm skelet" /></span></li>
+      ))}
+    </ul>
   )
 }

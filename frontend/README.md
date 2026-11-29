@@ -1,6 +1,6 @@
 # Usta — frontend
 
-Usta API uchun React ilovasi: ustalar katalogi, usta sahifasi, ariza yuborish, arizalar bilan ishlash (tarixi bilan), sevimli ustalar, parolni tiklash, usta profili va statistikasi.
+Usta platformasining sayti: bosh sahifa va ustalar katalogi, usta sahifasi (portfolio galereyasi, ishonch ko'rsatkichlari), ariza yuborish, arizalar bilan ishlash (tarixi bilan), Telegram bildirishnomalari sozlamasi, sevimli ustalar, parolni tiklash, usta kabineti (statistika, xizmatlar, portfolio).
 
 ## Texnologiyalar
 
@@ -43,14 +43,19 @@ src/
 ├── components/            # Layout, Reyting, Sahifalash, Maydon, StatusBelgi, utils
 │   ├── Statistika.jsx     # ustaning statistikasi: raqamlar, oylar grafigi, baholar
 │   ├── SevimliTugma.jsx   # ♡ tugmasi (optimistik yangilanish)
-│   └── UstaJavobi.jsx     # sharh ostidagi usta javobi
+│   ├── UstaJavobi.jsx     # sharh ostidagi usta javobi
+│   ├── IshGalereyasi.jsx  # usta sahifasidagi portfolio va to'liq ekranli ko'rish (<dialog>)
+│   ├── Portfoliom.jsx     # usta kabinetida ishlarni qo'shish, tahrirlash, tartiblash
+│   ├── RasmTanlash.jsx    # rasm tanlash va oldindan ko'rish (ariza va portfolio uchun)
+│   ├── TekshirilganBelgi.jsx  # "tekshirilgan" / "platforma orqali bajarilgan" belgisi
+│   └── TelegramBildirishnoma.jsx  # Telegram'ni ulash taklifi va xabarlarni yoqish/o'chirish
 ├── pages/
-│   ├── Katalog.jsx        # ustalar: kategoriya, shahar, narx, reyting, qidiruv, saralash
-│   ├── UstaSahifasi.jsx   # xizmatlar, sharhlar va javoblar, ariza formasi
+│   ├── Katalog.jsx        # bosh sahifa: hero va qidiruv, kafolatlar, ustalar katalogi, "qanday ishlaydi"
+│   ├── UstaSahifasi.jsx   # ko'rsatkichlar, portfolio, xizmatlar, sharhlar, ariza formasi
 │   ├── Arizalarim.jsx     # narx taklifi / rozilik / bajarildi / bekor qilish, rasmlar, tarix, sharh
 │   ├── Sevimlilar.jsx     # saqlangan ustalar
 │   ├── UstaBolish.jsx     # usta profilini yaratish
-│   ├── UstaProfilim.jsx   # statistika, profilni tahrirlash, xizmatlarni boshqarish
+│   ├── UstaProfilim.jsx   # statistika, profil, xizmatlar va portfolio
 │   ├── ParolTiklash.jsx   # Telegram bot kodi bilan yangi parol
 │   ├── Kirish.jsx, RoyxatdanOtish.jsx, Topilmadi.jsx
 ├── App.jsx                # marshrutlar
@@ -62,7 +67,7 @@ src/
 - **Token yangilash.** Access token eskirsa (401), `client.js` refresh token bilan yangisini oladi va so'rovni bir marta qaytaradi. Bir vaqtda bir nechta so'rov 401 olsa ham, token faqat bir marta yangilanadi.
 - **Filtrlar URL'da saqlanadi** (`/?kategoriya=santexnik&shahar=1`). Sahifani yangilasangiz yoki havolani ulashsangiz, filtr saqlanib qoladi.
 - **Backend xatolari maydon yonida ko'rsatiladi.** DRF qaytargan `{"telefon": ["..."]}` ko'rinishidagi xatolar tegishli maydon ostiga chiqadi.
-- **Dizayn:** ish kiyimi indigosi va xavfsizlik jileti sariq rangi. Sariq faqat reyting va asosiy tugma uchun ishlatiladi.
+- **Dizayn:** ish kiyimi indigosi va xavfsizlik jiletining sariq rangi. Asosiy belgi — jiletdagi sariq-kumush reflektor tasma (logo, bosh sahifa). Sariq faqat reyting, asosiy tugma va urg'u uchun ishlatiladi. Hammasi `styles.css` dagi o'zgaruvchilarda (`--indigo`, `--sariq`, `--kumush` ...).
 
 ## Arxitektura qarorlari
 

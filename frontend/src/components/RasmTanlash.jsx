@@ -8,7 +8,10 @@ const TURLAR = ['image/jpeg', 'image/png', 'image/webp']
 // Arizaga rasm biriktirish: tanlash, oldindan ko'rish va olib tashlash.
 // rasmlar — [{ fayl: File, url: 'blob:...' }] massivi, ozgar — yangi massiv bilan chaqiriladi.
 // Serverga yuborishda faqat r.fayl olinadi.
-export default function RasmTanlash({ rasmlar, ozgar, xato: serverXatosi }) {
+export default function RasmTanlash({
+  rasmlar, ozgar, xato: serverXatosi, soni = RASM_SONI, id = 'rasmlar',
+  yorliq = 'Ishning rasmlari', izoh = 'Usta rasmga qarab narxni aniqroq aytadi.',
+}) {
   const [xato, setXato] = useState('')
 
   // Oldindan ko'rish uchun blob: manzillar xotirada turadi — forma yopilganda bo'shatamiz
@@ -31,8 +34,8 @@ export default function RasmTanlash({ rasmlar, ozgar, xato: serverXatosi }) {
       }
       return true
     })
-    const joy = RASM_SONI - rasmlar.length
-    if (yaroqli.length > joy) xatolar.push(`Ko'pi bilan ${RASM_SONI} ta rasm yuklash mumkin.`)
+    const joy = soni - rasmlar.length
+    if (yaroqli.length > joy) xatolar.push(`Ko'pi bilan ${soni} ta rasm yuklash mumkin.`)
     setXato(xatolar.join(' '))
     if (yaroqli.length && joy > 0) {
       const qoshiladi = yaroqli.slice(0, joy).map((fayl) => ({ fayl, url: URL.createObjectURL(fayl) }))
@@ -50,13 +53,13 @@ export default function RasmTanlash({ rasmlar, ozgar, xato: serverXatosi }) {
 
   return (
     <div className={`maydon rasm-tanlash${korsatilganXato ? ' maydon--xato' : ''}`}>
-      <span className="rasm-tanlash__yorliq" id="rasmlar-yorliq">Ishning rasmlari</span>
+      <span className="rasm-tanlash__yorliq" id={`${id}-yorliq`}>{yorliq}</span>
       <small className="maydon__izoh">
-        Usta rasmga qarab narxni aniqroq aytadi. {RASM_SONI} tagacha, har biri {RASM_HAJMI_MB} MB gacha.
+        {izoh} {soni} tagacha, har biri {RASM_HAJMI_MB} MB gacha.
       </small>
 
       {rasmlar.length > 0 && (
-        <ul className="rasm-tanlash__royxat" aria-labelledby="rasmlar-yorliq">
+        <ul className="rasm-tanlash__royxat" aria-labelledby={`${id}-yorliq`}>
           {rasmlar.map((r, i) => (
             <li key={r.url}>
               <img src={r.url} alt={r.fayl.name} />
@@ -67,17 +70,17 @@ export default function RasmTanlash({ rasmlar, ozgar, xato: serverXatosi }) {
         </ul>
       )}
 
-      {rasmlar.length < RASM_SONI && (
+      {rasmlar.length < soni && (
         <>
-          <input id="rasmlar" type="file" accept={TURLAR.join(',')} multiple className="sr-only"
-            onChange={tanlandi} aria-describedby={korsatilganXato ? 'rasmlar-xato' : undefined} />
-          <label htmlFor="rasmlar" className="tugma tugma--chiziq rasm-tanlash__tugma">
+          <input id={id} type="file" accept={TURLAR.join(',')} multiple className="sr-only"
+            onChange={tanlandi} aria-describedby={korsatilganXato ? `${id}-xato` : undefined} />
+          <label htmlFor={id} className="tugma tugma--chiziq rasm-tanlash__tugma">
             {rasmlar.length ? "Yana rasm qo'shish" : 'Rasm biriktirish'}
           </label>
         </>
       )}
 
-      {korsatilganXato && <small id="rasmlar-xato" className="maydon__xato" role="alert">{korsatilganXato}</small>}
+      {korsatilganXato && <small id={`${id}-xato`} className="maydon__xato" role="alert">{korsatilganXato}</small>}
     </div>
   )
 }

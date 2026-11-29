@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 
 from apps.accounts.models import User
 from apps.arizalar.models import Ariza, ArizaTarixi, Sharh
-from apps.ustalar.models import Usta
+from apps.ustalar.models import Ish, Usta
 
 from .testing import BaseAPITestCase, ariza_yarat, foydalanuvchi_yarat
 
@@ -19,19 +19,24 @@ class DemoDataTest(TestCase):
         call_command('demo_data', stdout=StringIO())
         self.assertEqual(Usta.objects.count(), 10)
         self.assertEqual(User.objects.count(), 15)
-        self.assertEqual(Ariza.objects.count(), 40)
+        self.assertEqual(Ariza.objects.count(), 60)
         # Har bir arizaning tarixi bor va u "yangi" holatdan boshlanadi
-        self.assertEqual(ArizaTarixi.objects.filter(eski_status='').count(), 40)
+        self.assertEqual(ArizaTarixi.objects.filter(eski_status='').count(), 60)
+        # Portfolio: rasmli ishlar, ba'zilari bajarilgan arizaga bog'langan
+        self.assertTrue(Ish.objects.exists())
+        self.assertFalse(Ish.objects.filter(rasmlar__isnull=True).exists())
+        self.assertTrue(Ish.objects.filter(ariza__isnull=False).exists())
 
     @override_settings(DEBUG=True)
     def test_qayta_ishga_tushirganda_dublikat_qilmaydi(self):
         call_command('demo_data', stdout=StringIO())
-        sonlar = (User.objects.count(), Usta.objects.count(), Ariza.objects.count(), Sharh.objects.count())
+        def sonlar():
+            return (User.objects.count(), Usta.objects.count(), Ariza.objects.count(), Sharh.objects.count(),
+                    Ish.objects.count())
+
+        oldin = sonlar()
         call_command('demo_data', stdout=StringIO())
-        self.assertEqual(
-            sonlar,
-            (User.objects.count(), Usta.objects.count(), Ariza.objects.count(), Sharh.objects.count()),
-        )
+        self.assertEqual(oldin, sonlar())
 
     @override_settings(DEBUG=False)
     def test_productionda_ishlamaydi(self):
