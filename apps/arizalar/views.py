@@ -7,7 +7,8 @@ from rest_framework.filters import OrderingFilter
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+
+from apps.core.throttling import SohaCheklov
 
 from . import services
 from .filters import ArizaFilter
@@ -59,7 +60,7 @@ class ArizaViewSet(
         # Spamdan himoya: yangi ariza yuborish alohida, qattiqroq cheklangan
         if self.action == 'create':
             self.throttle_scope = 'ariza'
-            return [*super().get_throttles(), ScopedRateThrottle()]
+            return [*super().get_throttles(), SohaCheklov()]
         return super().get_throttles()
 
     def get_permissions(self):

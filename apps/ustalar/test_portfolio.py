@@ -261,3 +261,28 @@ class IshonchKorsatkichlariTest(BaseAPITestCase):
         self.assertEqual(javob.data['bajarilgan_soni'], 2)
         katalogda = next(u for u in self.client.get(USTALAR).data['results'] if u['id'] == self.usta.pk)
         self.assertEqual(katalogda['bajarilgan_soni'], 2)
+
+
+class UstaTelefonMaxfiyTest(BaseAPITestCase):
+    """Usta sahifasi hammaga ochiq: telefon raqamlarini u orqali yig'ib bo'lmasligi kerak."""
+
+    def test_telefon_ochiq_apida_yoq(self):
+        for kim in (None, self.mijoz):
+            self.client.force_authenticate(kim)
+            javob = self.client.get(f'{USTALAR}{self.usta.pk}/')
+            self.assertNotIn('telefon', javob.data)
+            self.assertFalse(javob.data['menikimi'])
+
+    def test_usta_oz_profilini_taniydi(self):
+        self.kirish(self.usta.user)
+        self.assertTrue(self.client.get(f'{USTALAR}{self.usta.pk}/').data['menikimi'])
+        self.assertTrue(self.client.get(f'{USTALAR}men/').data['menikimi'])
+
+    def test_katta_rasm_portfolioga_yuklanmaydi(self):
+        self.kirish(self.usta.user)
+        with override_settings(RASM_MAX_PIKSEL=100_000):
+            javob = self.client.post(ISHLARIM, {'kategoriya_id': self.santexnik.pk, 'sarlavha': 'x',
+                                                'rasmlar': [rasm(hajm=(1000, 1000))]}, format='multipart')
+        self.assertEqual(javob.status_code, 400)
+        self.assertEqual(javob.data['code'], 'rasm_katta')
+        self.assertFalse(Ish.objects.exists())

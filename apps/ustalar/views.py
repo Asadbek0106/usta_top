@@ -151,7 +151,7 @@ class UstaViewSet(
             .prefetch_related('xizmatlar__kategoriya')
             .get(pk=usta.pk)
         )
-        return Response(UstaDetailSerializer(usta).data)
+        return Response(UstaDetailSerializer(usta, context={'request': request}).data)
 
 
 class XizmatimViewSet(viewsets.ModelViewSet):
