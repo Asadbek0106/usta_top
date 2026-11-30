@@ -8,6 +8,7 @@ import { rasmniKichraytir } from './rasmKichraytirish'
 import TekshirilganBelgi from './TekshirilganBelgi'
 import { sana, somda } from './utils'
 import Yuklanmoqda, { XatoBlok } from './Yuklanmoqda'
+import Belgi from './Belgi'
 
 // Backend bilan bir xil (config/settings/base.py: PORTFOLIO_ISH_SONI, PORTFOLIO_RASM_SONI)
 const ISH_SONI = 30
@@ -134,10 +135,10 @@ export default function Portfoliom({ xizmatlar, ozgardi }) {
                     <div className="portfolio-qator__amallar">
                       <span className="portfolio-qator__surish">
                         <button type="button" className="tugma tugma--chiziq tugma--belgi" disabled={band || i === 0}
-                          onClick={() => surish(i, -1)} aria-label={`«${ish.sarlavha}»ni yuqoriga surish`}>↑</button>
+                          onClick={() => surish(i, -1)} aria-label={`«${ish.sarlavha}»ni yuqoriga surish`}><Belgi nomi="tepa" olcham={18} /></button>
                         <button type="button" className="tugma tugma--chiziq tugma--belgi"
                           disabled={band || i === ishlar.length - 1}
-                          onClick={() => surish(i, 1)} aria-label={`«${ish.sarlavha}»ni pastga surish`}>↓</button>
+                          onClick={() => surish(i, 1)} aria-label={`«${ish.sarlavha}»ni pastga surish`}><Belgi nomi="past" olcham={18} /></button>
                       </span>
                       <button type="button" className="tugma tugma--matn" disabled={rejim !== null}
                         onClick={() => setRejim(ish.id)}>Tahrirlash</button>
@@ -355,7 +356,7 @@ function IshTahriri({ ish, xizmatlar, saqlandi, yangilandi, bekor }) {
               <img src={r.kichik} alt={`${i + 1}-rasm`} />
               {ish.rasmlar.length > 1 && (
                 <button type="button" className="rasm-tanlash__ochir" disabled={band} onClick={() => rasmOchir(r)}
-                  aria-label={`${i + 1}-rasmni o'chirish`}>×</button>
+                  aria-label={`${i + 1}-rasmni o'chirish`}><Belgi nomi="yopish" olcham={16} /></button>
               )}
             </li>
           ))}

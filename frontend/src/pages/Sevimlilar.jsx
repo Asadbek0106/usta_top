@@ -32,7 +32,7 @@ export default function Sevimlilar() {
       {data?.count === 0 && (
         <div className="bosh">
           <p>Hozircha saqlangan usta yo'q.</p>
-          <p className="xira">Usta sahifasida yoki ro'yxatda ♡ tugmasini bosing.</p>
+          <p className="xira">Usta sahifasida yoki ro'yxatda «Saqlash» tugmasini bosing.</p>
           <Link to="/" className="tugma tugma--asosiy">Ustalarni ko'rish</Link>
         </div>
       )}

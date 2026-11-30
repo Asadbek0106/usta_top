@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { rasmniKichraytir } from './rasmKichraytirish'
+import Belgi from './Belgi'
 
 export const RASM_SONI = 5
 export const RASM_HAJMI_MB = 5
@@ -81,7 +82,7 @@ export default function RasmTanlash({
             <li key={r.url}>
               <img src={r.url} alt={r.fayl.name} />
               <button type="button" className="rasm-tanlash__ochir" onClick={() => olibTashla(i)}
-                aria-label={`${r.fayl.name} rasmini olib tashlash`}>×</button>
+                aria-label={`${r.fayl.name} rasmini olib tashlash`}><Belgi nomi="yopish" olcham={16} /></button>
             </li>
           ))}
         </ul>

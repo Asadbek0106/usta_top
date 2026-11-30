@@ -155,6 +155,16 @@ class ShuOyStatistikaSerializer(serializers.Serializer):
     daromad = serializers.IntegerField()
 
 
+class DavrStatistikaSerializer(serializers.Serializer):
+    oylar_soni = serializers.IntegerField()
+    boshi = serializers.DateField(help_text="Davr boshlanishi (birinchi oyning 1-kuni)")
+    arizalar = serializers.IntegerField()
+    bajarildi = serializers.IntegerField()
+    bekor = serializers.IntegerField()
+    daromad = serializers.IntegerField(help_text="Davrda bajarilgan arizalarning kelishilgan narxlari, so'm")
+    bajarish_foizi = serializers.IntegerField(allow_null=True)
+
+
 class KategoriyaStatistikaSerializer(serializers.Serializer):
     nomi = serializers.CharField()
     soni = serializers.IntegerField()
@@ -163,10 +173,12 @@ class KategoriyaStatistikaSerializer(serializers.Serializer):
 class UstaStatistikaSerializer(serializers.Serializer):
     """Faqat hujjat (Swagger) uchun: javob services.usta_statistikasi() dan tayyor holda keladi."""
 
+    demo = serializers.BooleanField(help_text="True — demo_data (faqat DEBUG) ma'lumotlari, haqiqiy emas")
     jami_arizalar = serializers.IntegerField()
     holatlar = serializers.DictField(child=serializers.IntegerField())
     daromad = serializers.IntegerField(help_text="Bajarilgan arizalarning kelishilgan narxlari yig'indisi, so'm")
     bajarish_foizi = serializers.IntegerField(allow_null=True)
+    davr = DavrStatistikaSerializer()
     shu_oy = ShuOyStatistikaSerializer()
     oylar = OyStatistikaSerializer(many=True)
     reyting = serializers.FloatField(allow_null=True)

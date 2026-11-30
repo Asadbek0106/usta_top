@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { api } from '../api/client'
+import Belgi from './Belgi'
 
 // Ustani sevimlilarga qo'shish / olib tashlash. Holat darhol o'zgaradi (optimistik),
 // server xato qaytarsa eski holatga qaytadi.
@@ -36,7 +37,7 @@ export default function SevimliTugma({ ustaId, sevimli, ozgardi, ixcham = false 
         disabled={band}
         onClick={bos}
       >
-        <span aria-hidden="true">{sevimli ? '♥' : '♡'}</span>
+        <Belgi nomi="yurak" olcham={18} toldir={sevimli} />
         {!ixcham && <span>{sevimli ? 'Saqlangan' : 'Saqlash'}</span>}
       </button>
       {xato && <small className="sevimli__xato" role="alert">{xato}</small>}

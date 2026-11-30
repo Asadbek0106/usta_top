@@ -1,3 +1,4 @@
+import Belgi from './Belgi'
 // Reyting yorlig'i: hi-vis sariq — butun dizayndagi yagona yorqin rang
 export default function Reyting({ qiymat, soni }) {
   if (qiymat === null || qiymat === undefined) {
@@ -16,7 +17,9 @@ export function Yulduzlar({ baho }) {
   const b = Math.max(0, Math.min(5, Math.round(baho)))
   return (
     <span className="yulduzlar" role="img" aria-label={`${b} / 5`}>
-      <span aria-hidden="true">{'★'.repeat(b)}<span className="yulduzlar__bosh">{'★'.repeat(5 - b)}</span></span>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Belgi key={n} nomi="yulduz" olcham={16} toldir className={n > b ? 'yulduzlar__bosh' : ''} />
+      ))}
     </span>
   )
 }

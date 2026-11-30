@@ -6,6 +6,7 @@ from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from apps.arizalar.models import Ariza, ArizaTarixi, Sharh
+from apps.core.demo import demo_foydalanuvchimi
 
 OYLAR = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
 
@@ -67,6 +68,15 @@ def usta_statistikasi(usta, oylar_soni=6):
             oy = timezone.localtime(oy) if timezone.is_aware(oy) else oy
         oy_boyicha[(oy.year, oy.month)] = q
 
+    # Tanlangan davr bo'yicha jami: kartochkalardagi raqamlar grafik bilan bir davr va bir manbadan olinadi
+    davr = arizalar.filter(yaratilgan__gte=oylar[0]).aggregate(
+        arizalar=Count('id'),
+        bajarildi=Count('id', filter=bajarildi),
+        bekor=Count('id', filter=Q(status=Ariza.Status.BEKOR)),
+        daromad=Sum('kelishilgan_narx', filter=bajarildi),
+    )
+    davr_yakunlangan = davr['bajarildi'] + davr['bekor']
+
     sharhlar = Sharh.objects.filter(ariza__usta=usta)
     baholar = {b: 0 for b in range(1, 6)}
     baholar.update(dict(sharhlar.order_by().values_list('baho').annotate(n=Count('id'))))
@@ -75,11 +85,24 @@ def usta_statistikasi(usta, oylar_soni=6):
     yakunlangan = holatlar[Ariza.Status.BAJARILDI] + holatlar[Ariza.Status.BEKOR]
 
     return {
+        # DEBUG rejimidagi demo_data ustasi: interfeys raqamlarni "Demo" belgisi bilan ko'rsatadi
+        'demo': demo_foydalanuvchimi(usta.user),
         'jami_arizalar': umumiy['jami'],
         'holatlar': holatlar,
         'daromad': _som(umumiy['daromad']),
         # Yakunlangan arizalarning (bajarilgan + bekor qilingan) qanchasi bajarilgan
         'bajarish_foizi': round(100 * holatlar[Ariza.Status.BAJARILDI] / yakunlangan) if yakunlangan else None,
+        # Grafik bilan bir xil davr (oxirgi N oy, ariza yuborilgan sana bo'yicha). Daromad — bajarilgan
+        # arizalarning kelishilgan narxlari yig'indisi (to'lov platforma orqali o'tmaydi, bu hisob-kitob emas)
+        'davr': {
+            'oylar_soni': oylar_soni,
+            'boshi': oylar[0].date().isoformat(),
+            'arizalar': davr['arizalar'],
+            'bajarildi': davr['bajarildi'],
+            'bekor': davr['bekor'],
+            'daromad': _som(davr['daromad']),
+            'bajarish_foizi': round(100 * davr['bajarildi'] / davr_yakunlangan) if davr_yakunlangan else None,
+        },
         'shu_oy': {
             'arizalar': shu_oy['arizalar'],
             'bajarildi': shu_oy['bajarildi'],

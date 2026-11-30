@@ -18,6 +18,7 @@ from .serializers import (
     ArizaCreateSerializer,
     ArizaSerializer,
     ArizaUpdateSerializer,
+    EslatmaSerializer,
     NarxRadSerializer,
     NarxRozilikSerializer,
     NarxTaklifSerializer,
@@ -76,7 +77,8 @@ class ArizaViewSet(
         return ArizaSerializer
 
     def _javob(self, ariza, status_code=status.HTTP_200_OK):
-        return Response(ArizaSerializer(self.get_queryset().get(pk=ariza.pk)).data, status=status_code)
+        ariza = self.get_queryset().get(pk=ariza.pk)
+        return Response(ArizaSerializer(ariza, context=self.get_serializer_context()).data, status=status_code)
 
     @extend_schema(responses={201: ArizaSerializer})
     def create(self, request, *args, **kwargs):
@@ -130,6 +132,15 @@ class ArizaViewSet(
     @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsArizaUstasi])
     def bajarildi(self, request, pk=None):
         ariza = services.bajarildi_deb_belgilash(self.get_object(), kim=request.user)
+        return self._javob(ariza)
+
+    @extend_schema(request=EslatmaSerializer, responses=ArizaSerializer)
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated, IsArizaUstasi])
+    def eslatma(self, request, pk=None):
+        """Usta arizaga o'zi uchun ichki eslatma yozadi (mijoz ko'rmaydi). Bo'sh matn eslatmani o'chiradi."""
+        serializer = EslatmaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ariza = services.eslatma_yozish(self.get_object(), kim=request.user, **serializer.validated_data)
         return self._javob(ariza)
 
     @extend_schema(request=None, responses=ArizaSerializer)

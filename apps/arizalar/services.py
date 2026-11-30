@@ -124,3 +124,13 @@ def sharhga_javob(ariza, *, matn):
     sharh.javob_vaqti = timezone.now()
     sharh.save(update_fields=['usta_javobi', 'javob_vaqti', 'yangilangan'])
     return sharh
+
+
+def eslatma_yozish(ariza, *, matn, kim):
+    """Usta arizaga o'zi uchun ichki eslatma yozadi (bo'sh matn — eslatmani o'chirish)."""
+    if kim.pk != ariza.usta.user_id:
+        raise BiznesXatosi("Eslatmani faqat arizaning ustasi yoza oladi.", code='ruxsat_yoq')
+    ariza.usta_eslatmasi = matn
+    ariza.eslatma_yangilangan = timezone.now() if matn else None
+    ariza.save(update_fields=['usta_eslatmasi', 'eslatma_yangilangan', 'yangilangan'])
+    return ariza

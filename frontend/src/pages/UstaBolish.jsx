@@ -22,7 +22,7 @@ export default function UstaBolish() {
   const [xatolar, setXatolar] = useState(null)
   const [kutilmoqda, setKutilmoqda] = useState(false)
 
-  if (user.usta_mi && !kutilmoqda) return <Navigate to="/usta-profilim" replace />
+  if (user.usta_mi && !kutilmoqda) return <Navigate to="/kabinet" replace />
 
   const xizmatniOzgartir = (kalit, maydon, qiymat) =>
     setXizmatlar((r) => r.map((x) => (x.kalit === kalit ? { ...x, [maydon]: qiymat } : x)))
@@ -61,7 +61,7 @@ export default function UstaBolish() {
         },
       })
       await meniYangila()
-      navigate('/usta-profilim', { replace: true, state: { yangi: true } })
+      navigate('/kabinet/profil', { replace: true, state: { yangi: true } })
     } catch (err) {
       setXatolar(formaXatolari(err))
       setKutilmoqda(false)

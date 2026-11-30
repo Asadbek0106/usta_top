@@ -38,11 +38,27 @@ class ArizaTarixiSerializer(serializers.ModelSerializer):
 
 class UstaQisqaSerializer(serializers.ModelSerializer):
     ism = serializers.CharField(source='user.get_full_name', read_only=True)
-    telefon = serializers.CharField(source='user.telefon', read_only=True)
+    telefon = serializers.SerializerMethodField(help_text="Narx kelishilgandan keyingina ko'rinadi, ungacha null")
 
     class Meta:
         model = Usta
         fields = ('id', 'ism', 'telefon')
+
+    def get_telefon(self, obj) -> str | None:
+        return obj.user.telefon if self.context.get('aloqa_ochiq') else None
+
+
+class MijozQisqaSerializer(serializers.Serializer):
+    """Arizadagi mijoz: ustaga faqat ismi, telefon raqami esa narx kelishilgandan keyin ko'rinadi."""
+
+    ism = serializers.SerializerMethodField()
+    telefon = serializers.SerializerMethodField(help_text="Narx kelishilgandan keyingina ko'rinadi, ungacha null")
+
+    def get_ism(self, obj) -> str:
+        return obj.first_name or 'Mijoz'
+
+    def get_telefon(self, obj) -> str | None:
+        return obj.telefon if self.context.get('aloqa_ochiq') else None
 
 
 class ArizaRasmSerializer(serializers.ModelSerializer):
@@ -58,8 +74,12 @@ class ArizaRasmSerializer(serializers.ModelSerializer):
 
 
 class ArizaSerializer(serializers.ModelSerializer):
-    mijoz = serializers.StringRelatedField()
-    usta = UstaQisqaSerializer(read_only=True)
+    mijoz = serializers.SerializerMethodField()
+    usta = serializers.SerializerMethodField()
+    rolim = serializers.SerializerMethodField(help_text="So'rov yuborgan foydalanuvchi bu arizada kim: mijoz yoki usta")
+    aloqa_ochiq = serializers.BooleanField(read_only=True, help_text="Telefon raqamlar ochiqmi (narx kelishilgan)")
+    usta_eslatmasi = serializers.SerializerMethodField(help_text="Ustaning ichki eslatmasi; mijozga doim null")
+    eslatma_yangilangan = serializers.SerializerMethodField()
     kategoriya = serializers.StringRelatedField()
     status_nomi = serializers.CharField(source='get_status_display', read_only=True)
     sharh = SharhSerializer(read_only=True)
@@ -68,9 +88,30 @@ class ArizaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Ariza
-        fields = ('id', 'mijoz', 'usta', 'kategoriya', 'tavsif', 'manzil', 'rasmlar',
-                  'status', 'status_nomi', 'taklif_narx', 'taklif_izoh', 'kelishilgan_narx',
-                  'sharh', 'tarix', 'yaratilgan')
+        fields = ('id', 'rolim', 'mijoz', 'usta', 'kategoriya', 'tavsif', 'manzil', 'rasmlar',
+                  'status', 'status_nomi', 'taklif_narx', 'taklif_izoh', 'kelishilgan_narx', 'aloqa_ochiq',
+                  'usta_eslatmasi', 'eslatma_yangilangan', 'sharh', 'tarix', 'yaratilgan', 'yangilangan')
+
+    def _ustami(self, obj):
+        request = self.context.get('request')
+        return bool(request and obj.usta.user_id == request.user.id)
+
+    def get_rolim(self, obj) -> str:
+        return 'usta' if self._ustami(obj) else 'mijoz'
+
+    def get_mijoz(self, obj) -> dict:
+        return MijozQisqaSerializer(obj.mijoz, context={'aloqa_ochiq': obj.aloqa_ochiq}).data
+
+    def get_usta(self, obj) -> dict:
+        return UstaQisqaSerializer(obj.usta, context={'aloqa_ochiq': obj.aloqa_ochiq}).data
+
+    def get_usta_eslatmasi(self, obj) -> str | None:
+        return obj.usta_eslatmasi if self._ustami(obj) else None
+
+    def get_eslatma_yangilangan(self, obj) -> str | None:
+        if not self._ustami(obj) or obj.eslatma_yangilangan is None:
+            return None
+        return obj.eslatma_yangilangan.isoformat()
 
 
 class ArizaCreateSerializer(serializers.ModelSerializer):
@@ -139,3 +180,7 @@ class NarxRozilikSerializer(serializers.Serializer):
 
 class NarxRadSerializer(serializers.Serializer):
     sabab = serializers.CharField(max_length=400, required=False, allow_blank=True, trim_whitespace=True)
+
+
+class EslatmaSerializer(serializers.Serializer):
+    matn = serializers.CharField(max_length=2000, allow_blank=True, trim_whitespace=True)

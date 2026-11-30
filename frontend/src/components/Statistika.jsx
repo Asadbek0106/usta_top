@@ -1,33 +1,77 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
-import { somda } from './utils'
-import Yuklanmoqda, { XatoBlok } from './Yuklanmoqda'
+import { sana, somda } from './utils'
+import { XatoBlok } from './Yuklanmoqda'
 import { useSorov } from '../hooks/useSorov'
+import Belgi from './Belgi'
 
 const KORSATKICHLAR = {
   arizalar: { nomi: 'Arizalar', format: (v) => `${v} ta` },
   daromad: { nomi: 'Daromad', format: somda },
 }
 
-// Ustaning shaxsiy statistikasi: asosiy raqamlar, oylar bo'yicha grafik va baholar taqsimoti
-export default function Statistika() {
-  const { data: s, xato, qaytaYukla } = useSorov('/ustalar/men/statistika/')
+const DAVRLAR = [3, 6, 12]
 
-  if (xato) return <section className="statistika"><h2>Statistika</h2><XatoBlok xato={xato} qaytaUrinish={qaytaYukla} /></section>
-  if (!s) return <section className="statistika"><h2>Statistika</h2><Yuklanmoqda /></section>
+// Ustaning shaxsiy statistikasi. Davr (3/6/12 oy) URL'da saqlanadi: ?davr=12.
+// Kartalar va grafik bir xil davrni ko'rsatadi; "butun vaqt" raqamlari alohida, kichikroq beriladi.
+export default function Statistika({ asosiy = false }) {
+  const Sarlavha = asosiy ? 'h1' : 'h2'
+  const [params, setParams] = useSearchParams()
+  const davr = DAVRLAR.includes(Number(params.get('davr'))) ? Number(params.get('davr')) : 6
+  const { data: s, xato, qaytaYukla, yangilanmoqda } = useSorov('/ustalar/men/statistika/', { oylar: davr })
+  const davrniTanla = (d) => {
+    const p = new URLSearchParams(params)
+    if (d === 6) p.delete('davr')
+    else p.set('davr', d)
+    setParams(p, { replace: true })
+  }
 
+  const tepa = (
+    <div className="statistika__tepa">
+      <Sarlavha id="statistika-sarlavha">
+        Statistika {s?.demo && <span className="demo-belgi" title="demo_data buyrug'i yaratgan sinov ma'lumotlari">Demo</span>}
+      </Sarlavha>
+      <div className="segment" role="radiogroup" aria-label="Davr">
+        {DAVRLAR.map((d) => (
+          <button key={d} type="button" role="radio" aria-checked={davr === d}
+            className={`segment__tugma${davr === d ? ' segment__tugma--tanlangan' : ''}`} onClick={() => davrniTanla(d)}>
+            {d} oy
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+
+  if (xato) return <section className="statistika" aria-labelledby="statistika-sarlavha">{tepa}<XatoBlok xato={xato} qaytaUrinish={qaytaYukla} /></section>
+  if (!s) {
+    return (
+      <section className="statistika" aria-labelledby="statistika-sarlavha" aria-busy="true">
+        {tepa}
+        <div className="stat-kartalar" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="stat-karta"><span className="skelet skelet--matn" /><span className="skelet skelet--katta" /></div>)}
+        </div>
+      </section>
+    )
+  }
+
+  const d = s.davr
   return (
-    <section className="statistika" aria-labelledby="statistika-sarlavha">
-      <h2 id="statistika-sarlavha">Statistika</h2>
+    <section className={`statistika${yangilanmoqda ? ' ustalar--yangilanmoqda' : ''}`} aria-labelledby="statistika-sarlavha"
+      aria-busy={yangilanmoqda}>
+      {tepa}
+      {s.demo && (
+        <p className="xabar xabar--kutish">Bu raqamlar demo ma'lumotlardan (faqat lokal sinov uchun). Haqiqiy ustada o'z arizalaringiz ko'rinadi.</p>
+      )}
+      <p className="xira statistika__davr">
+        {sana(d.boshi)} dan bugungacha, ariza yuborilgan sana bo'yicha
+      </p>
       <div className="stat-kartalar">
-        <StatKarta nomi="Jami arizalar" qiymat={s.jami_arizalar} izoh={`Shu oy: ${s.shu_oy.arizalar}`} />
-        <StatKarta nomi="Bajarilgan" qiymat={s.holatlar.bajarildi} izoh={`Jarayonda: ${s.holatlar.yangi + (s.holatlar.narx_taklif ?? 0) + s.holatlar.qabul}`} />
-        <StatKarta nomi="Daromad" qiymat={somda(s.daromad)} izoh={`Shu oy: ${somda(s.shu_oy.daromad)}`} />
-        <StatKarta
-          nomi="Bajarish ulushi"
-          qiymat={s.bajarish_foizi === null ? '—' : `${s.bajarish_foizi}%`}
-          izoh={`Bekor qilingan: ${s.holatlar.bekor}`}
-        />
+        <StatKarta nomi="Arizalar" qiymat={`${d.arizalar} ta`} izoh={`Butun vaqt: ${s.jami_arizalar} ta`} />
+        <StatKarta nomi="Bajarilgan" qiymat={`${d.bajarildi} ta`} izoh={`Bekor qilingan: ${d.bekor} ta`} />
+        <StatKarta nomi="Daromad" qiymat={somda(d.daromad)} izoh="Bajarilgan ishlarning kelishilgan narxi" />
+        <StatKarta nomi="Bajarish ulushi" qiymat={d.bajarish_foizi === null ? "Ma'lumot yo'q" : `${d.bajarish_foizi}%`}
+          izoh="Yakunlangan arizalardan bajarilgani" />
       </div>
 
       <div className="statistika__ustunlar">
@@ -37,7 +81,7 @@ export default function Statistika() {
 
       {s.kategoriyalar.length > 1 && (
         <p className="xira statistika__kategoriyalar">
-          Eng ko'p so'ralgan: {s.kategoriyalar.slice(0, 3).map((k) => `${k.nomi} (${k.soni})`).join(', ')}
+          Eng ko'p so'ralgan: {s.kategoriyalar.slice(0, 3).map((k) => `${k.nomi} (${k.soni} ta)`).join(', ')}
         </p>
       )}
     </section>
@@ -62,7 +106,7 @@ function OylarGrafigi({ oylar }) {
   return (
     <figure className="grafik">
       <div className="grafik__tepa">
-        <figcaption>{nomi}, oxirgi {oylar.length} oy</figcaption>
+        <figcaption>{nomi} oylar bo'yicha, {korsatkich === 'daromad' ? "so'm" : 'ta'}</figcaption>
         <div className="tablar" role="group" aria-label="Ko'rsatkich">
           {Object.entries(KORSATKICHLAR).map(([kalit, k]) => (
             <button key={kalit} type="button" aria-pressed={korsatkich === kalit}
@@ -76,7 +120,7 @@ function OylarGrafigi({ oylar }) {
       {eng === 0 ? (
         <p className="xira grafik__bosh">Bu davrda ma'lumot yo'q.</p>
       ) : (
-        <ol className="grafik__ustunlar">
+        <ol className={`grafik__ustunlar${oylar.length > 6 ? ' grafik__ustunlar--kop' : ''}`}>
           {oylar.map((o) => {
             const qiymat = o[korsatkich]
             const matn = format(qiymat)
@@ -118,7 +162,7 @@ function Baholar({ baholar, reyting, soni }) {
   return (
     <figure className="baholar">
       <figcaption>
-        Baholar {reyting !== null && <span className="xira">· o'rtacha {reyting.toFixed(1)}, {soni} ta sharh</span>}
+        Baholar (butun vaqt){reyting !== null && <span className="xira">: o'rtacha {reyting.toFixed(1)}, {soni} ta sharh</span>}
       </figcaption>
       {soni === 0 ? (
         <p className="xira grafik__bosh">Hali baho qo'yilmagan.</p>
@@ -126,7 +170,7 @@ function Baholar({ baholar, reyting, soni }) {
         <ul className="baholar__royxat">
           {[5, 4, 3, 2, 1].map((b) => (
             <li key={b} aria-label={`${b} yulduz: ${baholar[b]} ta`}>
-              <span className="baholar__baho" aria-hidden="true">{b} ★</span>
+              <span className="baholar__baho" aria-hidden="true">{b} <Belgi nomi="yulduz" olcham={14} toldir /></span>
               <span className="baholar__chiziq" aria-hidden="true">
                 <span style={{ width: eng ? `${(baholar[b] / eng) * 100}%` : 0 }} />
               </span>

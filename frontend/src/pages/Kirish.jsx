@@ -46,6 +46,11 @@ export default function Kirish() {
     <div className="forma-sahifa">
       <h1>Kirish</h1>
       {xabar && <p className="xabar xabar--ok" role="status">{xabar}</p>}
+      {location.state?.sabab === 'ariza' && (
+        <p className="xabar xabar--kutish" role="status">
+          Arizangiz saqlandi. Kirganingizdan keyin usta sahifasiga qaytasiz va uni yuborasiz.
+        </p>
+      )}
       <form onSubmit={yuborish} noValidate>
         <UmumiyXato xatolar={xatolar} />
         <Maydon nomi="telefon" yorliq="Telefon raqam" xatolar={xatolar}>
@@ -61,7 +66,7 @@ export default function Kirish() {
         </button>
       </form>
       <p><Link to="/parol-tiklash">Parolni unutdingizmi?</Link></p>
-      <p>Akkauntingiz yo'qmi? <Link to="/royxatdan-otish" state={{ keyin }}>Ro'yxatdan o'ting</Link></p>
+      <p>Akkauntingiz yo'qmi? <Link to="/royxatdan-otish" state={{ keyin, sabab: location.state?.sabab }}>Ro'yxatdan o'ting</Link></p>
     </div>
   )
 }

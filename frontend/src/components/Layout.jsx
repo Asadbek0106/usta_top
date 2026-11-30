@@ -51,7 +51,7 @@ export default function Layout() {
             <NavLink to="/" end>Ustalar</NavLink>
             {user && <NavLink to="/arizalarim">Arizalarim</NavLink>}
             {user && <NavLink to="/sevimlilar">Sevimlilar</NavLink>}
-            {user?.usta_mi && <NavLink to="/usta-profilim">Usta profilim</NavLink>}
+            {user?.usta_mi && <NavLink to="/kabinet">Kabinet</NavLink>}
           </nav>
           <div className="foydalanuvchi">
             {!user?.usta_mi && (
@@ -59,11 +59,11 @@ export default function Layout() {
             )}
             {user ? (
               <>
-                <span className="foydalanuvchi__ism">
+                <span className="foydalanuvchi__ism" title={user.first_name || user.telefon}>
                   <span className="avatar avatar--kichik" aria-hidden="true">
                     {boshHarflar(`${user.first_name ?? ''} ${user.last_name ?? ''}`)}
                   </span>
-                  {user.first_name || user.telefon}
+                  <span className="foydalanuvchi__matn">{user.first_name || user.telefon}</span>
                 </span>
                 <button type="button" className="tugma tugma--matn" onClick={chiqishniBosish}>Chiqish</button>
               </>
@@ -101,7 +101,7 @@ export default function Layout() {
           <nav className="pastki__ustun" aria-label="Ustalar uchun">
             <h2>Ustalarga</h2>
             <Link to="/usta-bolish">Usta sifatida qo'shilish</Link>
-            <Link to="/usta-profilim">Usta kabineti</Link>
+            <Link to="/kabinet">Usta kabineti</Link>
           </nav>
         </div>
         <p className="pastki__huquq">© {new Date().getFullYear()} Usta</p>

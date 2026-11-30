@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { api, formaXatolari } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { qoralamaniOchir, qoralamaniOl, qoralamaniSaqla } from '../components/arizaQoralamasi'
+import Belgi from '../components/Belgi'
 import IshGalereyasi from '../components/IshGalereyasi'
 import Maydon, { UmumiyXato } from '../components/Maydon'
 import RasmTanlash from '../components/RasmTanlash'
@@ -49,7 +51,7 @@ function UstaTafsiloti({ id }) {
 
   return (
     <div className="usta-sahifa">
-      <Link to="/" className="orqaga">Barcha ustalar</Link>
+      <Link to="/" className="orqaga"><Belgi nomi="chap" olcham={18} />Barcha ustalar</Link>
 
       <header className="usta-sahifa__tepa">
         <span className="avatar avatar--katta" aria-hidden="true">{boshHarflar(usta.ism)}</span>
@@ -159,6 +161,33 @@ function UstaTafsiloti({ id }) {
 
         <ArizaFormasi usta={usta} />
       </div>
+      {!usta.menikimi && <ArizagaOtish />}
+    </div>
+  )
+}
+
+// Telefonda forma sahifaning eng pastida (portfolio va sharhlardan keyin). Forma ko'rinmay turganda
+// pastda doimiy tugma turadi: bosilsa formaga o'tadi va fokus birinchi maydonga tushadi.
+function ArizagaOtish() {
+  const [korinadi, setKorinadi] = useState(false)
+  useEffect(() => {
+    const forma = document.getElementById('ariza')
+    if (!forma || !('IntersectionObserver' in window)) return undefined
+    const k = new IntersectionObserver(([e]) => setKorinadi(!e.isIntersecting), { rootMargin: '0px 0px -20% 0px' })
+    k.observe(forma)
+    return () => k.disconnect()
+  }, [])
+  const ot = () => {
+    const forma = document.getElementById('ariza')
+    const sekin = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    forma?.scrollIntoView({ behavior: sekin ? 'smooth' : 'auto', block: 'start' })
+    ;(forma?.querySelector('textarea') ?? forma)?.focus({ preventScroll: true })
+  }
+  return (
+    <div className={`ariza-cta${korinadi ? ' ariza-cta--korinadi' : ''}`} aria-hidden={!korinadi}>
+      <button type="button" className="tugma tugma--asosiy tugma--keng" tabIndex={korinadi ? 0 : -1} onClick={ot}>
+        Ariza qoldirish
+      </button>
     </div>
   )
 }
@@ -169,28 +198,32 @@ const rasmXatosi = (x) => (x ? [x].flat().flatMap((v) => (typeof v === 'object' 
 function ArizaFormasi({ usta }) {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [forma, setForma] = useState({ kategoriya: usta.xizmatlar[0]?.kategoriya.id ?? '', tavsif: '', manzil: '' })
-  const [rasmlar, setRasmlar] = useState([])
+  // Kirishdan qaytgan mehmonning qoralamasi (bo'lsa) bir marta o'qiladi
+  const [qoralama] = useState(() => (user ? qoralamaniOl(usta.id) : null))
+  const [forma, setForma] = useState(
+    () => qoralama?.forma ?? { kategoriya: usta.xizmatlar[0]?.kategoriya.id ?? '', tavsif: '', manzil: '' },
+  )
+  const [rasmlar, setRasmlar] = useState(
+    () => (qoralama?.rasmlar ?? []).map((fayl) => ({ fayl, url: URL.createObjectURL(fayl) })),
+  )
   const [xatolar, setXatolar] = useState(null)
   const [yuborilmoqda, setYuborilmoqda] = useState(false)
+  const formaRef = useRef(null)
 
-  if (!user) {
-    return (
-      <aside className="ariza-forma">
-        <h2>Ariza qoldirish</h2>
-        <p className="ariza-forma__lid">Ishni tasvirlab, rasm biriktirasiz. Usta ularni ko'rib, narx aytadi.</p>
-        <Link to="/kirish" state={{ keyin: `/ustalar/${usta.id}` }} className="tugma tugma--asosiy tugma--keng">Ariza yozish uchun kirish</Link>
-        <p className="xira ariza-forma__past">Hisobingiz yo'qmi? <Link to="/royxatdan-otish">Ro'yxatdan o'ting</Link></p>
-        <TolovIzohi />
-      </aside>
-    )
-  }
+  // Qoralama tiklangan bo'lsa, forma ko'rinadigan joyga keladi va fokus birinchi maydonga tushadi
+  useEffect(() => {
+    if (!qoralama) return
+    qoralamaniOchir(usta.id)
+    formaRef.current?.scrollIntoView({ block: 'start' })
+    formaRef.current?.querySelector('textarea')?.focus({ preventScroll: true })
+  }, [qoralama, usta.id])
+
   if (usta.menikimi) {
     return (
-      <aside className="ariza-forma">
+      <aside className="ariza-forma" id="ariza">
         <h2>Bu sizning profilingiz</h2>
         <p>Mijozlar sizga shu sahifa orqali ariza qoldiradi.</p>
-        <Link to="/usta-profilim" className="tugma tugma--ikkinchi">Profilni tahrirlash</Link>
+        <Link to="/kabinet/profil" className="tugma tugma--ikkinchi">Profilni tahrirlash</Link>
       </aside>
     )
   }
@@ -211,6 +244,12 @@ function ArizaFormasi({ usta }) {
     const mahalliy = tekshir()
     setXatolar(mahalliy)
     if (mahalliy) return
+    if (!user) {
+      // Mehmon: yozganlari saqlanadi, kirgandan keyin shu sahifaga va shu formaga qaytadi
+      qoralamaniSaqla(usta.id, forma, rasmlar)
+      navigate('/kirish', { state: { keyin: `/ustalar/${usta.id}`, sabab: 'ariza' } })
+      return
+    }
     setYuborilmoqda(true)
     try {
       // Rasmlar bo'lgani uchun JSON emas, multipart/form-data yuboriladi
@@ -231,8 +270,19 @@ function ArizaFormasi({ usta }) {
   }
 
   return (
-    <aside className="ariza-forma">
-      <h2>Ariza qoldirish</h2>
+    <aside className="ariza-forma" id="ariza" ref={formaRef} aria-labelledby="ariza-sarlavha" tabIndex={-1}>
+      <h2 id="ariza-sarlavha">Ariza qoldirish</h2>
+      {qoralama && (
+        <p className="xabar xabar--ok" role="status">
+          Yozganlaringiz saqlandi. Tekshirib, «Ariza yuborish»ni bosing.
+          {qoralama.yoqolganRasm > 0 && ` Sahifa yangilangani uchun ${qoralama.yoqolganRasm} ta rasmni qayta biriktiring.`}
+        </p>
+      )}
+      {!user && (
+        <p className="ariza-forma__lid">
+          Formani to'ldiring. Yuborishda telefon raqamingiz bilan kirasiz yoki ro'yxatdan o'tasiz — yozganlaringiz saqlanadi.
+        </p>
+      )}
       <form onSubmit={yuborish} noValidate>
         <UmumiyXato xatolar={xatolar} />
         <Maydon nomi="kategoriya" yorliq="Ish turi" xatolar={xatolar}>
@@ -250,8 +300,15 @@ function ArizaFormasi({ usta }) {
         </Maydon>
         <RasmTanlash rasmlar={rasmlar} ozgar={setRasmlar} xato={rasmXatosi(xatolar?.rasmlar)} />
         <button type="submit" className="tugma tugma--asosiy tugma--keng" disabled={yuborilmoqda}>
-          {yuborilmoqda ? 'Yuborilmoqda…' : 'Ariza yuborish'}
+          {yuborilmoqda ? 'Yuborilmoqda…' : user ? 'Ariza yuborish' : 'Kirish va ariza yuborish'}
         </button>
+        {!user && (
+          <p className="xira ariza-forma__past">
+            Hisobingiz yo'qmi?{' '}
+            <Link to="/royxatdan-otish" state={{ keyin: `/ustalar/${usta.id}` }}
+              onClick={() => qoralamaniSaqla(usta.id, forma, rasmlar)}>Ro'yxatdan o'ting</Link>
+          </p>
+        )}
         <TolovIzohi />
       </form>
     </aside>

@@ -44,7 +44,7 @@ Mijoz ish bajarilgach ustaga o'zi to'laydi (naqd yoki karta orqali). Platforma o
 
 ### Mijoz uchun
 
-- **Katalog:** shahar, ish turi, narx, reyting bo'yicha filtr va "faqat ish rasmlari borlar"; ism, tavsif bo'yicha qidiruv; reyting, sharhlar soni, narx, tajriba bo'yicha saralash. Filtrlar URL'da saqlanadi, havolani ulashish mumkin.
+- **Katalog:** shahar, ish turi, narx, reyting bo'yicha filtr va "faqat ish rasmlari borlar"; ism, tavsif bo'yicha qidiruv; reyting, sharhlar soni, narx, tajriba bo'yicha saralash. Filtrlar URL'da saqlanadi, havolani ulashish mumkin. Telefonda filtrlar pastdan chiqadigan varaqda; qidiruvdan keyin sahifa natijalarga o'tadi; natija bo'sh bo'lsa, qaysi shartlar sabab bo'lgani va "Filtrlarni tozalash" tugmasi ko'rsatiladi.
 - **Usta sahifasi:**
   - ism, shahar, ish turlari, platformada qachondan beri ishlayotgani;
   - reyting, platformada bajargan ishlari soni, tajriba, boshlang'ich narxlar;
@@ -52,17 +52,23 @@ Mijoz ish bajarilgach ustaga o'zi to'laydi (naqd yoki karta orqali). Platforma o
   - portfolio galereyasi (to'liq ekranda ko'rish, klaviatura va barmoq bilan surish);
   - xizmatlar va narxlar;
   - sharhlar: mijoz ismi, ish turi va ustaning javobi bilan.
-- **Ariza:** ish tavsifi, manzil va 5 tagacha rasm. Ariza yuborish bepul.
-- **Arizalarim:** narx taklifiga rozi bo'lish yoki rad etish, bekor qilish, baho va sharh qoldirish, arizaning har bir bosqichi vaqt chizig'ida.
+- **Ariza:** ish tavsifi, manzil va 5 tagacha rasm. Ariza yuborish bepul. Tizimga kirmagan mehmon ham formani to'ldiradi: yuborishda kirish sahifasiga o'tadi va kirgach forma yozganlari bilan qaytadi. Telefonda pastda doimiy "Ariza qoldirish" tugmasi bor.
+- **Telefon raqamlar** narx kelishilgandan keyin ochiladi (usta raqami mijozga, mijoz raqami ustaga). Ungacha "Raqam narx kelishilgach ochiladi" yoziladi.
+- **Arizalarim:** mijoz yuborgan arizalar — narx taklifiga rozi bo'lish yoki rad etish, bekor qilish (joyida tasdiqlash bilan), baho va sharh qoldirish, arizaning har bir bosqichi vaqt chizig'ida.
 - **Sevimli ustalar** — yoqqan ustani keyin qidirib o'tirmaslik uchun.
 - **Telefon raqam bilan kirish** (username yo'q), raqam Telegram bot orqali tasdiqlanadi. Parolni ham bot orqali tiklash mumkin.
 
 ### Usta uchun
 
+Hammasi **usta kabinetida** (`/kabinet`), 5 ta bo'lim: keng ekranda chap menyu, telefonda tablar.
+
+- **Bugun:** narx kutayotgan arizalar (eng uzoq kutgani birinchi), ishdagi ishlar, shu oy raqamlari, Telegram sozlamasi, portfolio bo'sh bo'lsa maslahat.
+- **Arizalar (Kanban):** Yangi → Narx aytilgan → Ishda → Bajarildi ustunlari (bekor qilinganlar alohida tugma bilan). Kartani sudrash yoki kartadagi tugma bilan keyingi bosqichga o'tkaziladi; faqat ustaga ruxsat etilgan o'tishlar (Yangi → narx aytish, Ishda → Bajarildi). Server rad etsa, karta joyiga qaytadi. Telefonda ustunlar guruhlangan ro'yxatga aylanadi.
+- **Ariza varag'i:** rasmlar, tavsif, manzil, mijoz (raqam narx kelishilgach), narx amallari, tarix, sharh va javob, **ichki eslatma** — faqat usta ko'radi, mijozga ham, tarixga ham chiqmaydi (bu chat emas).
 - **Profil va xizmatlar:** bitta usta bir nechta ish turida ishlaydi, har biriga alohida narx va tajriba.
 - **Narx taklifi:** ariza rasmlarini ko'rib narx aytish; mijoz javob bermaguncha narxni o'zgartirish mumkin.
 - **Portfolio (ixtiyoriy):** bajargan ishlarni rasmlari bilan qo'shish, tartibini o'zgartirish. Ish platformadagi bajarilgan arizaga bog'lansa, **"Platforma orqali bajarilgan"** belgisini oladi — mijoz uchun eng ishonchli dalil.
-- **Statistika:** arizalar, bajarilganlar, daromad, bajarish ulushi, oxirgi 6 oy grafigi, baholar taqsimoti, eng ko'p so'ralgan xizmatlar.
+- **Statistika:** davr tanlanadi (3 / 6 / 12 oy, URL'da `?davr=`): arizalar, bajarilganlar, daromad (bajarilgan ishlarning kelishilgan narxi), bajarish ulushi, oylar grafigi (jadval ko'rinishi ham bor), baholar taqsimoti. `demo_data` ma'lumotlari "Demo" belgisi bilan ko'rsatiladi.
 - **Sharhga ochiq javob** — usta sahifasida sharh ostida ko'rinadi.
 
 ### Telegram bildirishnomalari
@@ -76,7 +82,7 @@ Mijoz ish bajarilgach ustaga o'zi to'laydi (naqd yoki karta orqali). Platforma o
 | Ariza bekor qilindi | ikkinchi tomonga |
 | Yangi sharh | ustaga |
 
-Ro'yxatdan o'tishda raqamni tasdiqlagan Telegram akkaunt avtomatik ulanadi; avval ro'yxatdan o'tgan foydalanuvchi botga raqamini yuborsa ulanadi. Xabarlarni "Arizalarim" sahifasida o'chirib qo'yish mumkin.
+Ro'yxatdan o'tishda raqamni tasdiqlagan Telegram akkaunt avtomatik ulanadi; avval ro'yxatdan o'tgan foydalanuvchi botga raqamini yuborsa ulanadi. Xabarlarni "Arizalarim" sahifasida yoki kabinetning "Bugun" bo'limida o'chirib qo'yish mumkin. Xabardagi "Arizani ochish" tugmasi ustani kabinetdagi aynan shu ariza varag'iga, mijozni "Arizalarim"ga olib boradi.
 
 ### Admin uchun
 
@@ -86,6 +92,12 @@ Admin panel (`/admin/`, `django-unfold` asosida, o'zbek tilida, tungi rejim bila
 - **Ustalarni tasdiqlash:** bitta tugma bilan yoki ro'yxatdan bir nechtasini birdaniga.
 - **Portfolio moderatsiyasi:** ishlar rasmlari bilan ko'rinadi, nomaqbul ishni bir tugma bilan yashirish mumkin.
 - **Arizalar:** holat, tarix va sharh alohida tablarda.
+
+## Dizayn
+
+- [`DESIGN.md`](DESIGN.md) — dizayn tizimi: ranglar va ularning vazifasi, shriftlar, masofa, holat ranglari, komponentlar, harakat va qulaylik qoidalari.
+- [`PRODUCT.md`](PRODUCT.md) — kim uchun, nima qurilgan va nima qurilmagan.
+- [`docs/ux-review.md`](docs/ux-review.md) — UX audit: muammolar, qarorlar, o'lchangan natijalar va qolgan cheklovlar.
 
 ## Texnologiyalar
 
@@ -250,7 +262,7 @@ To'liq va doim yangi hujjat: `/api/docs/`. Biznes xatolari bir xil ko'rinishda q
 | GET | `ustalar/sevimlilar/` | foydalanuvchi | Sevimli ustalar |
 | POST | `ustalar/` | foydalanuvchi | Usta bo'lish (xizmatlari bilan) |
 | GET, PATCH | `ustalar/men/` | usta | O'z profili |
-| GET | `ustalar/men/statistika/` | usta | Statistika |
+| GET | `ustalar/men/statistika/` | usta | Statistika. `?oylar=3\|6\|12` (sukut 6, boshqasi — 400). `davr` bloki grafik bilan bir xil davr uchun; `demo` — `true` faqat DEBUG'da demo_data ustasi uchun |
 | GET, POST, PATCH, DELETE | `xizmatlarim/` | usta | O'z xizmatlari |
 | GET, POST, PATCH, DELETE | `ishlarim/` | usta | O'z portfoliosi. POST — `multipart/form-data`: `sarlavha`, `kategoriya_id` yoki `ariza_id`, ixtiyoriy `tavsif`, `narx`, `rasmlar` (1–10 ta) |
 | POST | `ishlarim/{id}/rasmlar/` | usta | Ishga rasm qo'shish |
@@ -288,6 +300,7 @@ Katalog parametrlari:
 | POST | `arizalar/{id}/bekor/` | ishtirokchilar | Bekor qilish |
 | POST | `arizalar/{id}/sharh/` | mijoz | Baho (1–5) va sharh, faqat bajarilgan arizaga |
 | POST | `arizalar/{id}/sharh/javob/` | usta | Sharhga javob |
+| POST | `arizalar/{id}/eslatma/` | usta | Ichki eslatma: `{"matn": "..."}` (2000 belgigacha, bo'sh — o'chiradi). Mijozga ko'rinmaydi |
 
 ```
             usta narx aytadi          mijoz rozi
@@ -301,6 +314,17 @@ yangi ───────────────────► narx_taklif �
 ```
 
 Har bir o'tish `ArizaTarixi` ga yoziladi; ruxsat etilmagan o'tish rad etiladi va tarixga tushmaydi.
+
+Ariza javobidagi maydonlar (2026-11-30 dagi o'zgarish, `docs/ux-review.md` ga qarang):
+
+| Maydon | Ma'nosi |
+|---|---|
+| `rolim` | `"usta"` yoki `"mijoz"` — so'rov yuborgan foydalanuvchi shu arizada kim |
+| `mijoz` | **obyekt** `{ism, telefon}` (avval satr edi). `telefon` — narx kelishilmaguncha `null` |
+| `usta.telefon` | narx kelishilmaguncha `null` |
+| `aloqa_ochiq` | `true` — narx kelishilgan, raqamlar ochiq |
+| `usta_eslatmasi`, `eslatma_yangilangan` | faqat ustaga; mijozga doim `null` |
+| `yangilangan` | oxirgi o'zgarish vaqti |
 
 ## Xavfsizlik va maxfiylik
 
@@ -399,12 +423,11 @@ Bepul rejaning cheklovlari:
 Platformani daromad keltiradigan mahsulotga aylantirish uchun keyingi qadamlar:
 
 1. **Rasmlarni tashqi xotiraga ko'chirish** (Cloudflare R2 / S3) — production uchun majburiy.
-2. **Telefon raqamni narx kelishilgandan keyin ochish** — mijoz bilan usta platformani chetlab o'tmasligi uchun.
-3. **Ustaning balansi va komissiya:**
+2. **Ustaning balansi va komissiya:**
    - usta balansini Click yoki Payme orqali to'ldiradi;
    - mijoz narxga rozi bo'lganda balansdan komissiya yechiladi;
    - mijoz ustaga naqd yoki karta orqali to'layveradi.
-4. **Tuman bo'yicha qidiruv** — usta qaysi tumanlarga borishini belgilaydi.
-5. **Rus tili.**
-6. **Ariza ichida chat.**
-7. **Bitta arizaga bir nechta usta taklifi** — ustalar soni yetarli bo'lganda.
+3. **Tuman bo'yicha qidiruv** — usta qaysi tumanlarga borishini belgilaydi.
+4. **Rus tili.**
+5. **Ariza ichida chat.**
+6. **Bitta arizaga bir nechta usta taklifi** — ustalar soni yetarli bo'lganda.
