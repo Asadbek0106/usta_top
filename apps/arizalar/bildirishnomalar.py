@@ -44,7 +44,12 @@ def _yubor_va_tekshir(user_id, chat_id, matn, klaviatura):
 
 def yubor(user, matn):
     """Bitta foydalanuvchiga xabar. Telegram ulanmagan yoki o'chirilgan bo'lsa, hech narsa qilinmaydi."""
-    if not (settings.TELEGRAM_BOT_TOKEN and user.telegram_chat_id and user.bildirishnomalar):
+    if not settings.TELEGRAM_BOT_TOKEN:
+        return
+    if not user.telegram_chat_id or not user.bildirishnomalar:
+        # Render loglarida "nega xabar bormadi?" degan savolga javob shu qatorda bo'ladi
+        sabab = 'Telegram ulanmagan' if not user.telegram_chat_id else "bildirishnomalarni o'chirgan"
+        logger.info("Bildirishnoma yuborilmadi: foydalanuvchi %s — %s", user.pk, sabab)
         return
     argumentlar = (user.pk, user.telegram_chat_id, matn, _ariza_tugmasi())
 
