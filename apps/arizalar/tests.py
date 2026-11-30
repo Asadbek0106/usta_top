@@ -291,7 +291,9 @@ class ArizaRasmTest(BaseAPITestCase):
         manzil = javob.data['rasmlar'][0]['rasm']
         self.assertTrue(manzil.startswith('/media/arizalar/'), manzil)
         self.assertTrue(manzil.endswith('.jpg'))
-        self.assertNotIn('a.jpg', manzil)  # asl fayl nomi saqlanmaydi
+        # Asl fayl nomi saqlanmaydi: nom — tasodifiy 32 belgili kod. ("'a.jpg' yo'q" deb tekshirib bo'lmaydi:
+        # tasodifiy kod 'a' bilan tugasa, manzil ham '...a.jpg' bo'lib qoladi va test 16 tadan birida yiqiladi)
+        self.assertRegex(manzil, r'/[0-9a-f]{32}\.jpg$')
         self.assertEqual(javob.data['tarix'][0]['izoh'], '2 ta rasm biriktirildi')
 
         # Usta ham shu rasmlarni ko'radi
