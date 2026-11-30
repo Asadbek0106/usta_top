@@ -1,11 +1,14 @@
 """Foydalanuvchi yuklagan rasmlarni xavfsiz saqlashga tayyorlash (portfolio va ariza rasmlari uchun umumiy)."""
 import io
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.core.exceptions import BiznesXatosi
 
+# Ichki ishlov uchun eng katta o'lcham: undan kattasi ochilishi bilan kichraytiriladi (xotirani tejash)
+ISHLOV_OLCHAMI = (3200, 3200)
 KATTA_OLCHAM = (1600, 1600)  # to'liq ekranda ko'rish uchun yetarli, telefondan 4–8 MB keladigan rasm ~300 KB bo'ladi
 
 
@@ -17,7 +20,19 @@ def rasmni_och(fayl):
     """
     try:
         fayl.seek(0)
-        rasm = Image.open(fayl)
+        rasm = Image.open(fayl)  # bu hali piksellarni o'qimaydi, faqat sarlavhani
+        # Piksellar xotiraga yuklanishidan OLDIN o'lcham tekshiriladi: 150 KB'lik bir rangli PNG ham
+        # 12000x12000 bo'lishi va ochilganda 1 GB dan ko'p xotira egallab serverni to'xtatishi mumkin
+        eni, boyi = rasm.size
+        if eni * boyi > settings.RASM_MAX_PIKSEL:
+            raise BiznesXatosi(
+                f"Rasm o'lchami juda katta ({eni}×{boyi}). Kichikroq rasm yuklang.", code='rasm_katta',
+            )
+        # Ishlov berish o'lchami cheklanadi: keyingi barcha nusxalar (burish, RGB) kichik rasm bilan ishlaydi.
+        # JPEG'da draft() rasmni darhol kichraytirib o'qiydi — 12–50 Mpx telefon rasmi ham kam xotira oladi.
+        if rasm.format == 'JPEG':
+            rasm.draft('RGB', ISHLOV_OLCHAMI)
+        rasm.thumbnail(ISHLOV_OLCHAMI, Image.Resampling.LANCZOS)
         rasm = ImageOps.exif_transpose(rasm)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as xato:
         raise BiznesXatosi("Rasmni o'qib bo'lmadi. JPG, PNG yoki WEBP fayl yuklang.", code='rasm_xato') from xato

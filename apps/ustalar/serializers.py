@@ -81,7 +81,9 @@ class UstaListSerializer(serializers.ModelSerializer):
 
 
 class UstaDetailSerializer(UstaListSerializer):
-    telefon = serializers.CharField(source='user.telefon', read_only=True)
+    # Telefon raqam bu yerda berilmaydi: usta sahifasi hammaga ochiq va raqamlarni skript bilan
+    # yig'ib olish mumkin edi. Mijoz raqamni arizasi orqali oladi.
+    menikimi = serializers.SerializerMethodField(help_text="So'rov yuborgan foydalanuvchining o'z profilimi")
     shahar = ShaharSerializer(read_only=True)
     xizmatlar = XizmatSerializer(many=True, read_only=True)
 
@@ -90,9 +92,13 @@ class UstaDetailSerializer(UstaListSerializer):
     )
 
     class Meta(UstaListSerializer.Meta):
-        fields = ('id', 'ism', 'telefon', 'shahar', 'tavsif', 'xizmatlar',
+        fields = ('id', 'ism', 'menikimi', 'shahar', 'tavsif', 'xizmatlar',
                   'reyting', 'sharhlar_soni', 'sevimli', 'yaratilgan',
                   'bajarilgan_soni', 'ishlar_soni', 'javob_vaqti')
+
+    def get_menikimi(self, obj) -> bool:
+        request = self.context.get('request')
+        return bool(request and request.user.is_authenticated and obj.user_id == request.user.id)
 
     def get_javob_vaqti(self, obj) -> int | None:
         return javob_vaqti_daqiqa(obj)
