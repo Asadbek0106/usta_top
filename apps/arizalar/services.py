@@ -2,7 +2,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.exceptions import BiznesXatosi
+from apps.core.rasmlar import saqlashga_tayyorla
 
+from . import bildirishnomalar
 from .models import Ariza, ArizaRasm, ArizaTarixi, Sharh
 
 
@@ -18,17 +20,21 @@ def tarixga_yoz(ariza, yangi_status, *, eski_status='', kim=None, izoh=''):
 
 
 @transaction.atomic
+@transaction.atomic
 def ariza_yaratish(*, rasmlar=(), **malumot):
+    # Avval hamma rasm tayyorlanadi: bittasi buzuq bo'lsa, ariza ham yaratilmaydi
+    tayyor = [saqlashga_tayyorla(rasm) for rasm in rasmlar]
     ariza = Ariza.objects.create(**malumot)
-    for rasm in rasmlar:
+    for rasm in tayyor:
         ArizaRasm.objects.create(ariza=ariza, rasm=rasm)
     izoh = f"{len(rasmlar)} ta rasm biriktirildi" if rasmlar else ''
     tarixga_yoz(ariza, ariza.status, kim=ariza.mijoz, izoh=izoh)
+    bildirishnomalar.yangi_ariza(ariza)
     return ariza
 
 
 @transaction.atomic
-def _status_ozgartir(ariza, yangi_status, *, kim=None, izoh='', **qoshimcha):
+def _status_ozgartir(ariza, yangi_status, *, kim=None, izoh='', sabab='', **qoshimcha):
     ariza = Ariza.objects.select_for_update().get(pk=ariza.pk)
 
     if not ariza.otish_mumkinmi(yangi_status):
@@ -44,6 +50,7 @@ def _status_ozgartir(ariza, yangi_status, *, kim=None, izoh='', **qoshimcha):
         setattr(ariza, maydon, qiymat)
     ariza.save(update_fields=['status', 'yangilangan', *qoshimcha])
     tarixga_yoz(ariza, yangi_status, eski_status=eski_status, kim=kim, izoh=izoh)
+    bildirishnomalar.holat_ozgardi(ariza, eski_status, kim=kim, sabab=sabab)
     return ariza
 
 
@@ -80,7 +87,7 @@ def narxga_rozilik(ariza, *, kutilgan_narx=None, kim=None):
 def narxni_rad_etish(ariza, *, sabab='', kim=None):
     """Mijoz narxga rozi emas: ariza yana "yangi" holatiga qaytadi, usta boshqa narx taklif qilishi mumkin."""
     return _status_ozgartir(
-        ariza, Ariza.Status.YANGI, kim=kim, izoh=f"Narx rad etildi. {sabab}".strip(),
+        ariza, Ariza.Status.YANGI, kim=kim, izoh=f"Narx rad etildi. {sabab}".strip(), sabab=sabab,
         taklif_narx=None, taklif_izoh='',
     )
 
@@ -102,7 +109,9 @@ def sharh_qoldirish(ariza, *, baho, matn=''):
     if Sharh.objects.filter(ariza=ariza).exists():
         raise BiznesXatosi("Bu ariza uchun sharh allaqachon yozilgan.", code='sharh_bor')
 
-    return Sharh.objects.create(ariza=ariza, baho=baho, matn=matn)
+    sharh = Sharh.objects.create(ariza=ariza, baho=baho, matn=matn)
+    bildirishnomalar.yangi_sharh(sharh)
+    return sharh
 
 
 @transaction.atomic

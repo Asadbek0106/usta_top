@@ -12,7 +12,30 @@ export const somda = (qiymat) => {
   return `${Math.round(son).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0so'm`
 }
 
+// Ism va familiyaning bosh harflari: rasm o'rniga avatar sifatida ko'rsatiladi
+export const boshHarflar = (ism) =>
+  (ism || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('') || 'U'
+
 const OYLAR = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+
+// Usta odatda qancha vaqtda narx aytadi. Bir kundan uzoq bo'lsa ko'rsatilmaydi:
+// bunday raqam mijozga yordam bermaydi, ustani esa nohaq yomon ko'rsatadi
+export const javobVaqtiMatni = (daqiqa) => {
+  if (daqiqa === null || daqiqa === undefined) return null
+  if (daqiqa <= 30) return '30 daqiqa ichida'
+  if (daqiqa <= 60) return '1 soat ichida'
+  if (daqiqa <= 180) return '3 soat ichida'
+  if (daqiqa <= 720) return 'yarim kun ichida'
+  if (daqiqa <= 1440) return 'bir kun ichida'
+  return null
+}
+
+// "noyabr, 2026" — usta platformada qachondan beri ekanini ko'rsatish uchun
+export const oyYil = (iso) => {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-yil ${OYLAR[d.getMonth()]}`
+}
 
 export const sana = (iso) => {
   const d = new Date(iso)

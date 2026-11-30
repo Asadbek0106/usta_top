@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import Reyting from '../components/Reyting'
 import Sahifalash from '../components/Sahifalash'
 import SevimliTugma from '../components/SevimliTugma'
-import { somda } from '../components/utils'
+import { boshHarflar, somda } from '../components/utils'
 import Yuklanmoqda, { XatoBlok } from '../components/Yuklanmoqda'
 import { useSarlavha } from '../hooks/useSarlavha'
 import { useSorov } from '../hooks/useSorov'
@@ -41,14 +41,15 @@ export default function Sevimlilar() {
         <ol className={`ustalar${yangilanmoqda ? ' ustalar--yangilanmoqda' : ''}`}>
           {data.results.map((u) => (
             <li key={u.id} className={`usta-qator${u.sevimli ? '' : ' usta-qator--olingan'}`}>
+              <span className="avatar" aria-hidden="true">{boshHarflar(u.ism)}</span>
               <Link to={`/ustalar/${u.id}`} className="usta-qator__havola">
                 <span className="usta-qator__ism">{u.ism || 'Ismsiz usta'}</span>
                 <span className="usta-qator__ish">{u.kategoriyalar.join(', ')}</span>
-                <span className="usta-qator__shahar">
-                  {u.shahar}
-                  {u.eng_arzon !== null && <span className="usta-qator__narx">{somda(u.eng_arzon)} dan</span>}
-                </span>
+                <span className="usta-qator__shahar">{u.shahar}</span>
               </Link>
+              <span className="usta-qator__narx">
+                {u.eng_arzon !== null && <><small>dan</small> {somda(u.eng_arzon)}</>}
+              </span>
               <Reyting qiymat={u.reyting} soni={u.sharhlar_soni} />
               <SevimliTugma ixcham ustaId={u.id} sevimli={u.sevimli} ozgardi={ozgardi(u.id)} />
             </li>

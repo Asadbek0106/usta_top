@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { api, formaXatolari } from '../api/client'
 import Maydon, { UmumiyXato } from '../components/Maydon'
+import Portfoliom from '../components/Portfoliom'
 import Reyting from '../components/Reyting'
 import Statistika from '../components/Statistika'
 import { somda, useMalumotnoma } from '../components/utils'
@@ -24,7 +25,7 @@ export default function UstaProfilim() {
 
   return (
     <div className="profil">
-      <header className="usta-sahifa__tepa">
+      <header className="sahifa-tepa">
         <div>
           <h1>Usta profilim</h1>
           {katalogda === true && <p><Link to={`/ustalar/${profil.data.id}`}>Mijozlar ko'radigan sahifam</Link></p>}
@@ -45,6 +46,8 @@ export default function UstaProfilim() {
         <AsosiyForma key={profil.data.id} profil={profil.data} saqlandi={profil.ozgartir} />
         <Xizmatlarim />
       </div>
+
+      <Portfoliom xizmatlar={profil.data.xizmatlar} />
     </div>
   )
 }

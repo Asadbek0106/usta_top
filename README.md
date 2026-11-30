@@ -1,135 +1,177 @@
 # Usta
 
-Ustalarni (santexnik, elektrik, kafelchi va boshqalar) topish va ularga ariza qoldirish platformasi. Kurs ishi.
+**Uyingizdagi ish uchun tekshirilgan usta: narx ish boshlanishidan oldin kelishiladi.**
 
-Loyiha ikki qismdan iborat:
+Usta — santexnik, elektrik, kafelchi, konditsioner ustasi, mebelchi va boshqa ustalarni topish va ularga buyurtma berish platformasi. Mijoz ishning rasmini yuboradi, usta shunga qarab narx aytadi, mijoz rozi bo'lgandan keyingina ish boshlanadi.
 
-- **Backend** — Django REST Framework'da yozilgan REST API (`apps/`, `config/`). Frontend yoki mobil ilova unga HTTP orqali murojaat qiladi va JSON oladi.
-- **Frontend** — React ilovasi (`frontend/`). Batafsil: [frontend/README.md](frontend/README.md).
+| Qism | Manzil |
+|---|---|
+| Sayt (React) | `frontend/` — [frontend/README.md](frontend/README.md) |
+| API (Django REST Framework) | `apps/`, `config/` — hujjat: `/api/docs/` |
+| Admin panel | `/admin/` |
+| Telegram bot | raqamni tasdiqlash, parolni tiklash, ariza bildirishnomalari |
 
-Telefon raqam Telegram bot orqali tasdiqlanadi. Loyiha Docker'da ishlaydi, GitHub Actions'da avtomatik tekshiriladi va Render'ga deploy qilinadi.
+## Qaysi muammoni hal qiladi
+
+Usta qidirgan odam odatda tanish-bilishdan raqam so'raydi yoki e'lon saytidan tavakkal tanlaydi: usta qanday ishlashi noma'lum, narx esa ko'pincha ish tugagach "oshib ketadi". Usta platformasida:
+
+- **har bir usta tekshiriladi:** profil admin tasdiqlagandan keyingina katalogda chiqadi;
+- **narx oldindan kelishiladi:** usta ariza va rasmlarga qarab narx aytadi, mijoz rozi bo'lgach narx o'zgarmaydi;
+- **baholar haqiqiy:** sharhni faqat ishi platforma orqali bajarilgan mijoz qoldira oladi;
+- **ustaning ishi ko'rinadi:** portfolio, bajarilgan ishlar soni va odatdagi javob tezligi.
+
+Ustalar uchun bu reklama qilmasdan yangi mijoz topish, reyting va sharhlar orqali obro' to'plash joyi.
+
+## Buyurtma qanday ishlaydi
+
+```
+Mijoz                          Usta                           Platforma
+  │ 1. Ustani tanlaydi, ishni     │                               │
+  │    tasvirlaydi, rasm yuboradi ├──────── Telegram xabari ──────┤
+  │                               │ 2. Rasmga qarab narx aytadi   │
+  ├──────── Telegram xabari ──────┤                               │
+  │ 3. Rozi bo'ladi (yoki rad     │                               │
+  │    etib, boshqa narx so'raydi)├──────── Telegram xabari ──────┤
+  │                               │ 4. Ishni bajaradi va          │
+  │                               │    "Bajarildi" deb belgilaydi │
+  │ 5. Ustaga to'laydi va         │                               │
+  │    baho qo'yadi               ├──────── Telegram xabari ──────┤
+```
+
+Mijoz ish bajarilgach ustaga o'zi to'laydi (naqd yoki karta orqali). Platforma oldindan pul olmaydi.
+
+## Imkoniyatlar
+
+### Mijoz uchun
+
+- **Katalog:** shahar, ish turi, narx, reyting bo'yicha filtr va "faqat ish rasmlari borlar"; ism, tavsif bo'yicha qidiruv; reyting, sharhlar soni, narx, tajriba bo'yicha saralash. Filtrlar URL'da saqlanadi, havolani ulashish mumkin.
+- **Usta sahifasi:**
+  - ism, shahar, ish turlari, platformada qachondan beri ishlayotgani;
+  - reyting, platformada bajargan ishlari soni, tajriba, boshlang'ich narxlar;
+  - "Odatda 3 soat ichida narx aytadi" kabi javob tezligi;
+  - portfolio galereyasi (to'liq ekranda ko'rish, klaviatura va barmoq bilan surish);
+  - xizmatlar va narxlar;
+  - sharhlar: mijoz ismi, ish turi va ustaning javobi bilan.
+- **Ariza:** ish tavsifi, manzil va 5 tagacha rasm. Ariza yuborish bepul.
+- **Arizalarim:** narx taklifiga rozi bo'lish yoki rad etish, bekor qilish, baho va sharh qoldirish, arizaning har bir bosqichi vaqt chizig'ida.
+- **Sevimli ustalar** — yoqqan ustani keyin qidirib o'tirmaslik uchun.
+- **Telefon raqam bilan kirish** (username yo'q), raqam Telegram bot orqali tasdiqlanadi. Parolni ham bot orqali tiklash mumkin.
+
+### Usta uchun
+
+- **Profil va xizmatlar:** bitta usta bir nechta ish turida ishlaydi, har biriga alohida narx va tajriba.
+- **Narx taklifi:** ariza rasmlarini ko'rib narx aytish; mijoz javob bermaguncha narxni o'zgartirish mumkin.
+- **Portfolio (ixtiyoriy):** bajargan ishlarni rasmlari bilan qo'shish, tartibini o'zgartirish. Ish platformadagi bajarilgan arizaga bog'lansa, **"Platforma orqali bajarilgan"** belgisini oladi — mijoz uchun eng ishonchli dalil.
+- **Statistika:** arizalar, bajarilganlar, daromad, bajarish ulushi, oxirgi 6 oy grafigi, baholar taqsimoti, eng ko'p so'ralgan xizmatlar.
+- **Sharhga ochiq javob** — usta sahifasida sharh ostida ko'rinadi.
+
+### Telegram bildirishnomalari
+
+| Hodisa | Kimga |
+|---|---|
+| Yangi ariza | ustaga |
+| Narx taklifi | mijozga |
+| Mijoz narxga rozi bo'ldi yoki rad etdi | ustaga |
+| Ish bajarildi (baho qo'yish taklifi bilan) | mijozga |
+| Ariza bekor qilindi | ikkinchi tomonga |
+| Yangi sharh | ustaga |
+
+Ro'yxatdan o'tishda raqamni tasdiqlagan Telegram akkaunt avtomatik ulanadi; avval ro'yxatdan o'tgan foydalanuvchi botga raqamini yuborsa ulanadi. Xabarlarni "Arizalarim" sahifasida o'chirib qo'yish mumkin.
+
+### Admin uchun
+
+Admin panel (`/admin/`, `django-unfold` asosida, o'zbek tilida, tungi rejim bilan):
+
+- **Dashboard:** foydalanuvchilar, ustalar, arizalar soni, bajarilgan ishlar aylanmasi, oxirgi 12 hafta grafigi, tasdiq kutayotgan ustalar va oxirgi arizalar.
+- **Ustalarni tasdiqlash:** bitta tugma bilan yoki ro'yxatdan bir nechtasini birdaniga.
+- **Portfolio moderatsiyasi:** ishlar rasmlari bilan ko'rinadi, nomaqbul ishni bir tugma bilan yashirish mumkin.
+- **Arizalar:** holat, tarix va sharh alohida tablarda.
 
 ## Texnologiyalar
 
 | Qism | Texnologiya |
 |---|---|
-| Til / framework | Python 3.14, Django 6.1 |
-| API | Django REST Framework 3.18 |
+| Backend | Python 3.14, Django 6.1, Django REST Framework 3.18 |
 | Autentifikatsiya | JWT (`djangorestframework-simplejwt`), refresh token rotatsiyasi va blacklist |
-| Telefon tasdiqlash | Telegram Bot API (webhook; lokalda polling), tashqi kutubxonasiz |
+| Telegram | Bot API (webhook; lokalda polling), tashqi kutubxonasiz |
+| Rasmlar | Pillow: burilishni to'g'rilash, kichraytirish, EXIF'ni tozalash |
 | Filtr va qidiruv | `django-filter`, DRF `SearchFilter`, `OrderingFilter` |
-| Hujjat | OpenAPI 3 (`drf-spectacular`), Swagger UI va ReDoc |
-| Sozlamalar | `django-environ` (`.env` fayli, 12-Factor) |
-| Testlar | `pytest`, `pytest-django`, `pytest-cov`; linter `ruff` |
-| Baza | SQLite (development), PostgreSQL (Docker va production, `DATABASE_URL` orqali) |
-| Admin panel | `django-unfold` (zamonaviy mavzu, dashboard, o'zbekcha interfeys) |
+| API hujjati | OpenAPI 3 (`drf-spectacular`), Swagger UI va ReDoc |
+| Baza | PostgreSQL (production, Docker), SQLite (lokal) |
+| Admin panel | `django-unfold` |
 | Frontend | React 19, Vite 8, React Router 7 |
-| Infratuzilma | Docker, Docker Compose, GitHub Actions (CI/CD), Render (Blueprint) |
-
-## Imkoniyatlar
-
-**Mijoz uchun**
-
-- **Telefon raqam bilan ro'yxatdan o'tish va kirish** (username yo'q). `+998 90 123-45-67` kabi yozuvlar avtomatik tozalanadi. Bot sozlangan bo'lsa, raqam Telegram orqali tasdiqlanadi: bot 6 xonali kod beradi.
-- **Parolni tiklash.** Ro'yxatdan o'tgan raqam botga yuborilsa, bot parolni tiklash kodini beradi. Yangi parol o'rnatilgach, boshqa qurilmalardagi barcha sessiyalar yopiladi.
-- **Ustalar katalogi**: shahar, kategoriya, narx va reyting bo'yicha filtr, ism yoki tavsif bo'yicha qidiruv. Saralash: reyting, sharhlar soni, eng arzon narx, tajriba yoki yangilari birinchi. Ro'yxat sahifalarga bo'linadi.
-- **Sevimli ustalar**: yoqqan ustani saqlab qo'yish va keyin "Sevimlilar" sahifasidan topish.
-- **Arizalar**: mijoz ish tavsifi va rasmlarini (5 tagacha) yuboradi → usta rasmlarni ko'rib narx taklif qiladi → mijoz narxga rozi bo'lsa ish boshlanadi (rad etsa, usta boshqa narx aytishi mumkin) → usta bajarildi deb belgilaydi → mijoz baho (1–5) va sharh qoldiradi. Har bir bosqichda faqat ruxsat etilgan o'tishlar mumkin.
-- **Ariza tarixi**: arizaning har bir holat o'zgarishi saqlanadi (kim, qachon, qaysi holatdan qaysiga). Frontend'da u vaqt chizig'i ko'rinishida chiqadi.
-
-**Usta uchun**
-
-- **Usta profili**: bitta usta bir nechta xizmat ko'rsatadi, har biriga alohida narx va tajriba. Yangi usta admin tasdiqlagandan keyin katalogda ko'rinadi.
-- **Shaxsiy statistika**: jami arizalar, bajarilganlar, daromad (bajarilgan arizalarning kelishilgan narxlari), bajarish ulushi. Bundan tashqari oxirgi 6 oy bo'yicha grafik, baholar taqsimoti va eng ko'p so'ralgan xizmatlar.
-- **Sharhga javob**: usta mijoz sharhiga ochiq javob yozadi. Javob ustaning sahifasida sharh ostida ko'rinadi.
-
-**Admin uchun**
-
-- **Admin panel** (`/admin/`, `django-unfold` asosida):
-  - **Dashboard**: foydalanuvchilar, ustalar, arizalar soni va bajarilgan ishlar aylanmasi; oxirgi 12 hafta grafigi; arizalar holati; tasdiq kutayotgan ustalar va oxirgi arizalar.
-  - **Yon menyu**: bo'limlar ikonkalar bilan. Tasdiq kutayotgan ustalar va yangi arizalar soni menyuda belgi bo'lib ko'rinadi.
-  - **Ro'yxatlar**: holatlar rangli belgilar bilan, qidiruv va filtrlar.
-  - **Usta sahifasi**: bitta tugma bilan "Tasdiqlash"; ro'yxatdan bir nechta ustani birdaniga tasdiqlash ham mumkin.
-  - **Ariza sahifasi**: alohida tablarda tarix (faqat o'qish uchun) va sharh.
-  - **Interfeys**: o'zbek tilida (`locale/uz/`), tungi rejimni qo'llab-quvvatlaydi.
-
-## Loyiha tuzilmasi
-
-```
-usta/
-├── config/
-│   ├── settings/
-│   │   ├── base.py        # umumiy sozlamalar
-│   │   ├── dev.py         # development
-│   │   ├── prod.py        # production: xavfsizlik, SMTP, Render domeni
-│   │   └── test.py        # testlar: tez hasher, xotiradagi baza
-│   ├── urls.py            # admin, Swagger, /health/, /api/v1/
-│   └── api_v1.py          # API'ning 1-versiyasi URL'lari
-├── apps/
-│   ├── core/              # TimeStampedModel, xatolar, pagination, filtrlar, demo_data, ensure_superuser,
-│   │                      # admin dashboard ma'lumotlari (admin_panel.py)
-│   ├── accounts/          # custom User (telefon), JWT, Telegram bot, parolni tiklash
-│   ├── ustalar/           # Shahar, Kategoriya, Usta, Xizmat, Sevimli; statistika (services.py)
-│   └── arizalar/          # Ariza, ArizaTarixi, Sharh; holat o'tishlari (services.py)
-├── templates/admin/       # admin dashboard shabloni (index.html)
-├── locale/uz/             # admin panel matnlarining o'zbekcha tarjimasi
-├── frontend/              # React ilovasi (alohida README)
-├── requirements/
-│   ├── base.txt           # ishlab chiqarish uchun paketlar
-│   └── dev.txt            # + test va lint paketlari
-├── .github/workflows/     # CI/CD: lint, testlar, Docker image
-├── Dockerfile             # production image (multi-stage)
-├── docker-compose.yml     # lokal muhit: PostgreSQL + Django + Vite
-├── render.yaml            # Render Blueprint: API, frontend va baza
-├── .env.example
-└── pytest.ini
-```
+| Sifat | `pytest` (200+ test), `ruff`, ESLint |
+| Infratuzilma | Docker, Docker Compose, GitHub Actions, Render |
 
 ## Arxitektura
 
 ```
 HTTP so'rov → View → Serializer → Service → Model → Baza
+                                     └─→ Telegram bildirishnomasi (tranzaksiyadan keyin, fonda)
 ```
 
 | Qatlam | Vazifasi |
 |---|---|
-| **View** | Faqat HTTP: autentifikatsiya, permission, javob qaytarish |
-| **Serializer** | Kiruvchi ma'lumotni tekshirish va JSON'ga aylantirish |
-| **Service** (`arizalar/services.py`, `ustalar/services.py`) | Biznes mantiq: holat o'tishlari va ularning tarixi, tranzaksiya, `select_for_update`, statistika hisob-kitobi |
-| **Model** | Ma'lumot, qoidalar (`OTISHLAR`, `clean()`), baza cheklovlari (`CheckConstraint`, `UniqueConstraint`) |
+| **View** | Faqat HTTP: autentifikatsiya, ruxsatlar, javob |
+| **Serializer** | Kiruvchi ma'lumotni tekshirish, JSON'ga aylantirish |
+| **Service** | Biznes mantiq: ariza holatlari va tarixi, portfolio, statistika, ishonch ko'rsatkichlari. Tranzaksiya va `select_for_update` shu yerda |
+| **Model** | Ma'lumot va qoidalar (`OTISHLAR`, `clean()`), baza cheklovlari (`CheckConstraint`, `UniqueConstraint`) |
 
-Reyting, eng arzon narx va tajriba katalog so'rovining o'zida (annotate va subquery bilan) hisoblanadi. Ustalar soni qancha bo'lmasin, ro'yxat 3 ta SQL so'rov bilan olinadi.
+Reyting, eng arzon narx, tajriba, bajarilgan ishlar va portfolio soni katalog so'rovining o'zida (annotate va subquery) hisoblanadi. Ustalar soni qancha bo'lmasin, katalog sahifasi doimiy miqdordagi SQL so'rov bilan olinadi — bu testlarda tekshiriladi.
 
-## Ishga tushirish (Windows, PowerShell)
+### Loyiha tuzilmasi
 
-### Backend
+```
+usta/
+├── apps/
+│   ├── core/              # umumiy: TimeStampedModel, xatolar, pagination, admin dashboard,
+│   │                      # demo_data (namuna rasmlar bilan), ensure_superuser
+│   ├── accounts/          # User (telefon), JWT, Telegram bot, parolni tiklash
+│   ├── ustalar/           # Shahar, Kategoriya, Usta, Xizmat, Sevimli, Ish, IshRasm
+│   │   ├── services.py    # statistika, javob tezligi
+│   │   └── portfolio.py   # ishlar, rasmlarni tayyorlash, tartiblash
+│   └── arizalar/          # Ariza, ArizaRasm, ArizaTarixi, Sharh
+│       ├── services.py    # holat o'tishlari
+│       └── bildirishnomalar.py  # Telegram xabarlari
+├── config/
+│   ├── settings/          # base, dev, prod, test
+│   ├── urls.py            # admin, Swagger, /health/, /api/v1/
+│   └── api_v1.py
+├── frontend/              # React ilovasi
+├── templates/admin/       # admin dashboard
+├── locale/uz/             # admin panel tarjimasi
+├── requirements/          # base.txt, dev.txt
+├── .github/workflows/     # CI/CD
+├── Dockerfile, docker-compose.yml, render.yaml
+└── .env.example
+```
+
+## Lokal ishga tushirish (Windows, PowerShell)
+
+### 1. Backend
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements\dev.txt
 
-Copy-Item .env.example .env      # keyin SECRET_KEY ni o'zgartiring
+Copy-Item .env.example .env      # SECRET_KEY ni o'zgartiring
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py demo_data       # sinov ma'lumotlari (faqat DEBUG=True da)
+python manage.py demo_data       # namuna ma'lumotlar (faqat DEBUG=True da)
 python manage.py runserver
 ```
 
 | Manzil | Nima |
 |---|---|
-| http://127.0.0.1:8000/ | Swagger'ga yo'naltiradi |
 | http://127.0.0.1:8000/api/docs/ | Swagger UI |
 | http://127.0.0.1:8000/api/redoc/ | ReDoc |
 | http://127.0.0.1:8000/admin/ | Admin panel |
-| http://127.0.0.1:8000/health/ | Server va baza holati (monitoring uchun) |
+| http://127.0.0.1:8000/health/ | Server va baza holati |
 
-`demo_data` buyrug'i 10 ta usta, 5 ta mijoz va oxirgi 6 oyga tarqatilgan 40 ta ariza yaratadi (tarixi, sharhlari va usta javoblari bilan). Barcha foydalanuvchilarning paroli: `Demo12345!`.
-Ustalar: `+998900000001` … `+998900000010`, mijozlar: `+998910000001` … `+998910000005`.
+### 2. Frontend
 
-### Frontend
-
-Backend ishlab turgan holda, alohida terminalda:
+Alohida terminalda:
 
 ```powershell
 cd frontend
@@ -137,90 +179,115 @@ npm install
 npm run dev
 ```
 
-Brauzerda: http://localhost:5173. Vite `/api` so'rovlarini Django'ga yo'naltiradi, shuning uchun CORS sozlash shart emas.
+Sayt: http://localhost:5173. Vite `/api` va `/media` so'rovlarini Django'ga yo'naltiradi, shuning uchun CORS sozlash shart emas.
 
-### Telegram bot (ixtiyoriy)
+### 3. Telegram bot (ixtiyoriy)
 
-Token berilmasa, ro'yxatdan o'tish kodsiz ishlaydi, parolni tiklash esa o'chiq turadi.
+Bot sozlanmasa ham sayt ishlaydi: ro'yxatdan o'tish kodsiz bo'ladi, parolni tiklash va bildirishnomalar o'chiq turadi.
 
-1. [@BotFather](https://t.me/BotFather) da bot yarating va `.env` fayliga yozing:
+1. [@BotFather](https://t.me/BotFather) da test bot yarating va `.env` ga yozing:
    ```
    TELEGRAM_BOT_TOKEN=123456:ABC...
    TELEGRAM_BOT_USERNAME=usta_test_bot
    ```
-2. Lokal kompyuterda botni polling rejimida ishga tushiring (ochiq HTTPS manzil kerak emas):
+2. Botni polling rejimida ishga tushiring (ochiq HTTPS manzil kerak emas):
    ```powershell
    python manage.py telegram_polling
    ```
 
-Serverda (Render) bot webhook orqali ishlaydi: `set_telegram_webhook` buyrug'i har deploy'da manzilni o'zi o'rnatadi. Lokal sinov uchun alohida test bot ishlating, aks holda polling serverdagi webhook'ni uzib qo'yadi.
+Lokal sinov uchun alohida bot ishlating: polling serverdagi bot webhook'ini uzib qo'yadi.
 
-## API endpoint'lari (`/api/v1/`)
+### Namuna ma'lumotlar
 
-To'liq va doim yangi hujjat Swagger'da: `/api/docs/`.
+`demo_data` 10 ta usta, 5 ta mijoz, oxirgi 6 oyga tarqatilgan 60 ta ariza (tarixi, sharhlari, usta javoblari bilan) va rasmli portfolio ishlarini yaratadi. Qayta ishga tushirilsa, dublikat qilmaydi.
+
+| Kim | Telefon | Parol |
+|---|---|---|
+| Ustalar | `+998900000001` … `+998900000010` | `Demo12345!` |
+| Mijozlar | `+998910000001` … `+998910000005` | `Demo12345!` |
+
+Portfolio rasmlari kod bilan chizilgan namunalar. Taqdimot uchun ularni haqiqiy ish fotosuratlariga almashtirish tavsiya qilinadi.
+
+## Sozlamalar (`.env`)
+
+| O'zgaruvchi | Majburiy | Nima uchun |
+|---|---|---|
+| `SECRET_KEY` | ha | Django maxfiy kaliti |
+| `DEBUG` | — | Lokalda `True`, serverda `False` |
+| `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | serverda | Ruxsat etilgan domenlar |
+| `DATABASE_URL` | serverda | `postgres://FOYDALANUVCHI:PAROL@HOST:5432/BAZA` |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | — | Raqamni tasdiqlash, parolni tiklash, bildirishnomalar |
+| `FRONTEND_URL` | — | Sayt manzili: Telegram xabaridagi "Arizani ochish" tugmasi (faqat `https://`) va admin paneldagi havola |
+| `EMAIL_*`, `HTTPS`, `LOG_LEVEL` | — | Faqat production (`prod.py`) |
+
+## API (`/api/v1/`)
+
+To'liq va doim yangi hujjat: `/api/docs/`. Biznes xatolari bir xil ko'rinishda qaytadi: `{"detail": "...", "code": "notogri_otish"}`.
 
 ### Autentifikatsiya
 
 | Metod | URL | Tavsif |
 |---|---|---|
-| POST | `auth/register/` | Ro'yxatdan o'tish (bot yoqilgan bo'lsa `kod` majburiy), javobda darhol tokenlar |
-| POST | `auth/login/` | `access` va `refresh` token olish |
+| POST | `auth/register/` | Ro'yxatdan o'tish (bot yoqilgan bo'lsa `kod` majburiy), javobda tokenlar |
+| POST | `auth/login/` | `access` va `refresh` token |
 | POST | `auth/refresh/` | Yangi `access` token (refresh rotatsiya qilinadi) |
-| POST | `auth/logout/` | Refresh tokenni bekor qilish (blacklist) |
-| GET, PATCH | `auth/me/` | Mening profilim |
-| POST | `auth/parol-tiklash/` | Bot bergan kod bilan yangi parol o'rnatish: `telefon`, `kod`, `password`, `password2` |
+| POST | `auth/logout/` | Refresh tokenni bekor qilish |
+| GET, PATCH | `auth/me/` | Profil; `telegram_ulangan`, `bildirishnomalar` (yoqish/o'chirish) |
+| POST | `auth/parol-tiklash/` | Bot bergan kod bilan yangi parol |
 | GET | `auth/telegram/` | Frontend uchun: kod kerakmi va bot havolasi |
-| POST | `auth/telegram/webhook/` | Faqat Telegram uchun (maxfiy kalit bilan himoyalangan) |
+| POST | `auth/telegram/webhook/` | Faqat Telegram uchun (maxfiy kalit bilan) |
 
-### Ustalar
+### Ustalar va portfolio
 
 | Metod | URL | Kim | Tavsif |
 |---|---|---|---|
 | GET | `shaharlar/`, `kategoriyalar/` | hamma | Ma'lumotnomalar |
-| GET | `ustalar/` | hamma | Katalog: filtr, qidiruv, saralash, sahifalash |
-| GET | `ustalar/{id}/` | hamma | Usta haqida batafsil (xizmatlar, narxlar, reyting) |
-| GET | `ustalar/{id}/sharhlar/` | hamma | Ustaning sharhlari va unga yozilgan javoblar |
+| GET | `ustalar/` | hamma | Katalog (parametrlar quyida) |
+| GET | `ustalar/{id}/` | hamma | Batafsil: xizmatlar, reyting, `bajarilgan_soni`, `ishlar_soni`, `javob_vaqti` |
+| GET | `ustalar/{id}/sharhlar/` | hamma | Sharhlar va usta javoblari |
+| GET | `ustalar/{id}/ishlar/` | hamma | Portfolio |
 | POST, DELETE | `ustalar/{id}/sevimli/` | foydalanuvchi | Sevimlilarga qo'shish / olib tashlash |
-| GET | `ustalar/sevimlilar/` | foydalanuvchi | Mening sevimli ustalarim |
-| POST | `ustalar/` | foydalanuvchi | Usta bo'lib ro'yxatdan o'tish (xizmatlari bilan birga) |
-| GET, PATCH | `ustalar/men/` | usta | Ustaning o'z profili |
-| GET | `ustalar/men/statistika/` | usta | Arizalar, daromad, oylar bo'yicha statistika, baholar |
-| GET, POST, PATCH, DELETE | `xizmatlarim/` | usta | Ustaning o'z xizmatlari |
+| GET | `ustalar/sevimlilar/` | foydalanuvchi | Sevimli ustalar |
+| POST | `ustalar/` | foydalanuvchi | Usta bo'lish (xizmatlari bilan) |
+| GET, PATCH | `ustalar/men/` | usta | O'z profili |
+| GET | `ustalar/men/statistika/` | usta | Statistika |
+| GET, POST, PATCH, DELETE | `xizmatlarim/` | usta | O'z xizmatlari |
+| GET, POST, PATCH, DELETE | `ishlarim/` | usta | O'z portfoliosi. POST — `multipart/form-data`: `sarlavha`, `kategoriya_id` yoki `ariza_id`, ixtiyoriy `tavsif`, `narx`, `rasmlar` (1–10 ta) |
+| POST | `ishlarim/{id}/rasmlar/` | usta | Ishga rasm qo'shish |
+| DELETE | `ishlarim/{id}/rasmlar/{rasm_id}/` | usta | Rasmni o'chirish (kamida bittasi qoladi) |
+| POST | `ishlarim/tartib/` | usta | Tartib: `{"idlar": [3, 1, 2]}` |
+| GET | `ishlarim/arizalar/` | usta | Portfolioga bog'lash mumkin bo'lgan bajarilgan arizalar |
 
-Kirgan foydalanuvchi uchun katalog javobida har bir ustada `sevimli: true/false` maydoni bor.
-
-`ustalar/` uchun parametrlar:
+Katalog parametrlari:
 
 | Parametr | Misol | Ma'nosi |
 |---|---|---|
 | `shahar` | `?shahar=1` | Shahar ID |
-| `kategoriya` | `?kategoriya=santexnik` | Kategoriya slug'i |
+| `kategoriya` | `?kategoriya=santexnik` | Ish turi (slug) |
 | `narx_max` | `?narx_max=150000` | Narxi shu summagacha boshlanadigan xizmat |
 | `reyting_min` | `?reyting_min=4.5` | Minimal reyting |
-| `search` | `?search=alisher` | Ism, familiya, tavsif bo'yicha qidiruv |
-| `ordering` | `?ordering=eng_arzon` | `reyting`, `sharhlar_soni`, `eng_arzon`, `tajriba_yil`, `yaratilgan` (`-` — kamayish tartibi) |
-| `page`, `page_size` | `?page=2&page_size=50` | Sahifalash (sukut 20, ko'pi bilan 100) |
+| `ishlar_bor` | `?ishlar_bor=true` | Faqat portfoliosi bor ustalar |
+| `search` | `?search=jasur` | Ism, familiya, tavsif bo'yicha qidiruv |
+| `ordering` | `?ordering=eng_arzon` | `reyting`, `sharhlar_soni`, `eng_arzon`, `tajriba_yil`, `yaratilgan` (`-` — kamayish) |
+| `page`, `page_size` | `?page=2` | Sahifalash (sukut 20, ko'pi bilan 100) |
 
-`kategoriya` va `narx_max` birga berilsa, ikkala shart **bitta xizmatga** tegishli bo'lishi kerak: "santexnik xizmati 150 000 so'mgacha".
-Reytingi hali yo'q ustalar tartiblash yo'nalishidan qat'i nazar ro'yxat oxirida turadi.
+`kategoriya` va `narx_max` birga berilsa, ikkalasi **bitta xizmatga** tegishli bo'lishi kerak ("santexnik xizmati 150 000 so'mgacha"). Reytingi hali yo'q ustalar har doim ro'yxat oxirida turadi.
 
 ### Arizalar
 
 | Metod | URL | Kim | Tavsif |
 |---|---|---|---|
-| GET | `arizalar/` | ishtirokchilar | Mening arizalarim (har biri tarixi bilan). `?rol=mijoz\|usta`, `?status=...`, `?ordering=yaratilgan` |
-| POST | `arizalar/` | mijoz | Ariza yuborish. `multipart/form-data`: `rasmlar` maydonida 5 tagacha rasm (har biri 5 MB gacha) |
+| GET | `arizalar/` | ishtirokchilar | Mening arizalarim (tarixi bilan). `?rol=mijoz\|usta`, `?status=...` |
+| POST | `arizalar/` | mijoz | Ariza: `multipart/form-data`, `rasmlar` — 5 tagacha, har biri 5 MB gacha |
 | GET | `arizalar/{id}/` | ishtirokchilar | Batafsil |
-| PATCH | `arizalar/{id}/` | mijoz | Tavsif va manzilni tahrirlash (faqat "yangi" holatda) |
-| POST | `arizalar/{id}/narx-taklif/` | usta | Narx taklif qilish: `narx`, ixtiyoriy `izoh`. Mijoz javob bermaguncha qayta yuborib narxni o'zgartirish mumkin |
-| POST | `arizalar/{id}/narx-rozi/` | mijoz | Narxga rozilik (`narx` — mijoz ko'rgan narx; usta shu orada o'zgartirgan bo'lsa `narx_ozgargan` xatosi) |
-| POST | `arizalar/{id}/narx-rad/` | mijoz | Narxni rad etish, ixtiyoriy `sabab`. Ariza "yangi" holatiga qaytadi |
-| POST | `arizalar/{id}/bajarildi/` | usta | Bajarildi deb belgilash |
+| PATCH | `arizalar/{id}/` | mijoz | Tavsif va manzilni tahrirlash ("yangi" holatda) |
+| POST | `arizalar/{id}/narx-taklif/` | usta | Narx taklifi: `narx`, ixtiyoriy `izoh` |
+| POST | `arizalar/{id}/narx-rozi/` | mijoz | Rozilik (`narx` — mijoz ko'rgan narx; usta o'zgartirgan bo'lsa `narx_ozgargan`) |
+| POST | `arizalar/{id}/narx-rad/` | mijoz | Rad etish, ixtiyoriy `sabab` |
+| POST | `arizalar/{id}/bajarildi/` | usta | Bajarildi |
 | POST | `arizalar/{id}/bekor/` | ishtirokchilar | Bekor qilish |
-| POST | `arizalar/{id}/sharh/` | mijoz | Baho (1–5) va izoh, faqat bajarilgan arizaga |
-| POST | `arizalar/{id}/sharh/javob/` | usta | Sharhga javob yozish yoki uni tahrirlash |
-
-Ariza holatlari:
+| POST | `arizalar/{id}/sharh/` | mijoz | Baho (1–5) va sharh, faqat bajarilgan arizaga |
+| POST | `arizalar/{id}/sharh/javob/` | usta | Sharhga javob |
 
 ```
             usta narx aytadi          mijoz rozi
@@ -233,113 +300,111 @@ yangi ───────────────────► narx_taklif �
                                        bekor
 ```
 
-Har bir o'tish `ArizaTarixi` jadvaliga yoziladi. Rad etilgan (ruxsat etilmagan) o'tish tarixga tushmaydi.
+Har bir o'tish `ArizaTarixi` ga yoziladi; ruxsat etilmagan o'tish rad etiladi va tarixga tushmaydi.
 
-Biznes xatolari bir xil ko'rinishda qaytadi: `{"detail": "...", "code": "notogri_otish"}`.
+## Xavfsizlik va maxfiylik
+
+- **Maxfiy sozlamalar** faqat `.env` da turadi va Git'ga tushmaydi.
+- **Cheklovlar (throttling):** login, ro'yxatdan o'tish va parolni tiklash — daqiqasiga 5 ta urinish; ariza yuborish — soatiga 20 ta.
+- **Telegram kodlari:**
+  - bot faqat foydalanuvchining **o'z** kontaktini qabul qiladi;
+  - kod 10 daqiqa amal qiladi va 5 ta xato urinishdan keyin bekor bo'ladi;
+  - bitta chatdan 10 daqiqada ko'pi bilan 3 ta kod olish mumkin;
+  - ro'yxatdan o'tish va parolni tiklash kodlari bir-birining o'rnida ishlamaydi.
+- **Webhook** maxfiy kalit bilan tekshiriladi.
+- **Parol tiklanganda** foydalanuvchining barcha sessiyalari yopiladi.
+- **Bildirishnomalar:**
+  - Telegram chat faqat bot tasdiqlagan raqam orqali ulanadi, uni API orqali o'zgartirib bo'lmaydi;
+  - xabardagi foydalanuvchi matni HTML'dan tozalanadi;
+  - botni bloklagan foydalanuvchi avtomatik uziladi.
+- **Rasmlar:**
+  - ariza va portfolio rasmlari tasodifiy nom bilan saqlanadi;
+  - portfolio rasmlaridan **EXIF, shu jumladan GPS koordinata,** o'chiriladi: rasm orqali mijozning manzili ochilib qolmaydi;
+  - portfolio rasmi o'chirilganda fayli ham diskdan o'chadi.
+- **Ma'lumotlarga kirish:**
+  - har kim faqat o'z arizalari va o'z portfoliosini ko'radi va o'zgartiradi;
+  - begona obyekt uchun 404 qaytadi;
+  - sharhda mijozning faqat ismi ko'rsatiladi.
+- **Poyga holati (race condition)dan himoya:** holat o'zgarishlari `select_for_update` bilan qulflanadi; mijoz usta o'zgartirgan narxga bilmasdan rozi bo'lib qolmaydi.
+- **Production** (`prod.py`): `DEBUG=False`, HTTPS redirect, xavfsiz cookie'lar, HSTS.
 
 ## Testlar
 
 ```powershell
-pytest                      # barcha testlar
-pytest --cov                # qamrov (coverage) hisoboti bilan
-pytest apps/ustalar         # faqat bitta app
-ruff check .                # linter
+pytest                # barcha testlar
+pytest --cov          # qamrov hisoboti bilan
+ruff check .          # linter
 
 cd frontend
-npm run lint                # ESLint
-npm run build               # production build
+npm run lint
+npm run build
 ```
 
-Testlar `config/settings/test.py` bilan ishlaydi: xotiradagi SQLite va tez parol hasheri. Shuning uchun 150 dan ortiq test bir necha soniyada o'tadi. Telegram'ga haqiqiy so'rov yuborilmaydi: bot funksiyalari mock bilan tekshiriladi.
+200 dan ortiq test xotiradagi SQLite bilan bir necha soniyada o'tadi. Telegram'ga haqiqiy so'rov yuborilmaydi (mock). Testlar quyidagilarni tekshiradi:
 
-Testlar orasida N+1 muammosidan himoya ham bor: ro'yxatdagi yozuvlar soni oshsa ham SQL so'rovlar soni o'zgarmasligi tekshiriladi.
+- ariza holatlari va ruxsatlar;
+- bildirishnoma qaysi holatda kimga borishi va xato bilan tugagan amal haqida xabar ketmasligi;
+- rasmlardan EXIF o'chirilishi va fayllarning tozalanishi;
+- javob tezligi hisobi;
+- katalogda N+1 so'rov muammosi yo'qligi.
 
-## Xavfsizlik bo'yicha qarorlar
-
-- Maxfiy sozlamalar (`SECRET_KEY`, baza, SMTP, bot tokeni) faqat `.env` faylida turadi, u Git'ga tushmaydi.
-- Parollar Django validatorlaridan o'tadi va hash ko'rinishida saqlanadi.
-- Login, ro'yxatdan o'tish va parolni tiklash uchun throttling bor: daqiqasiga 5 ta urinish. Ariza yuborish soatiga 20 ta bilan cheklangan.
-- Telegram kodlari:
-  - bot faqat foydalanuvchining **o'z** kontaktini qabul qiladi;
-  - kod 10 daqiqa amal qiladi, 5 ta xato urinishdan keyin bekor bo'ladi;
-  - bitta chatdan 10 daqiqada ko'pi bilan 3 ta kod so'rash mumkin;
-  - ro'yxatdan o'tish va parolni tiklash kodlari bir-birining o'rniga ishlamaydi.
-- Webhook so'rovlari maxfiy kalit bilan tekshiriladi: begona odam botning o'rniga soxta xabar yubora olmaydi.
-- Parol tiklangach, foydalanuvchining barcha refresh tokenlari bekor qilinadi.
-- Har bir foydalanuvchi faqat o'z arizalarini ko'radi; begona ariza uchun 403 emas, 404 qaytadi.
-- Mijoz so'rovda boshqa `mijoz` yuborsa ham e'tiborga olinmaydi (`HiddenField` + `CurrentUserDefault`). Usta javobini faqat ustaning o'zi yoza oladi.
-- Holat o'zgarishlari `select_for_update` bilan qulflanadi (race condition'dan himoya).
-- `prod.py`: `DEBUG=False`, HTTPS redirect, xavfsiz cookie'lar, HSTS.
-
-## Docker bilan ishga tushirish
-
-Kerak: Docker Desktop.
+## Docker
 
 ```powershell
 docker compose up --build
 ```
 
-Bu buyruq uchta servisni ko'taradi:
-
 | Servis | Nima | Port |
 |---|---|---|
-| `db` | PostgreSQL 17, ma'lumotlar `postgres_data` volume'ida saqlanadi | 5433 (ichkarida 5432) |
-| `web` | Django + gunicorn (3 worker), ishga tushganda migratsiyalarni o'zi qo'llaydi | 8000 |
-| `frontend` | Vite development serveri, `/api` so'rovlarini `web` ga yo'naltiradi | 5173 |
-
-`web` faqat baza tayyor bo'lgandan keyin ishga tushadi (`healthcheck` + `depends_on`).
-
-Sinov ma'lumotlari va admin:
+| `db` | PostgreSQL 17 (`postgres_data` volume) | 5433 |
+| `web` | Django + gunicorn, migratsiyalarni o'zi qo'llaydi | 8000 |
+| `frontend` | Vite development serveri | 5173 |
 
 ```powershell
 docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.dev -e DEBUG=True web python manage.py demo_data
 docker compose exec web python manage.py createsuperuser
+docker compose down        # to'xtatish (ma'lumotlar saqlanadi)
+docker compose down -v     # bazani ham tozalash
 ```
 
-Foydali buyruqlar:
-
-| Buyruq | Vazifasi |
-|---|---|
-| `docker compose ps` | Servislar holati (`healthy` bo'lishi kerak) |
-| `docker compose logs -f web` | Django loglari |
-| `docker compose down` | To'xtatish (ma'lumotlar saqlanadi) |
-| `docker compose down -v` | To'xtatish va bazani butunlay tozalash |
-
-## CI/CD (GitHub Actions)
+## CI/CD
 
 `.github/workflows/django-ci.yml` `master` ga har bir push va pull request'da ishlaydi:
 
-1. **Frontend** — `npm ci`, ESLint, production build.
-2. **Lint** — `ruff check .`
-3. **Testlar** — haqiqiy PostgreSQL bilan:
-   - `manage.py check`;
-   - yozilmay qolgan migratsiya yo'qligini tekshirish;
-   - migratsiyalarni qo'llash;
-   - OpenAPI sxemasini tekshirish;
-   - `pytest --cov`.
-4. **Docker** — image'ni qurish va uni smoke test qilish (`/health/` javob beradimi). `master` ga push bo'lganda image GitHub Container Registry'ga yuklanadi.
+1. **Frontend:** ESLint va production build.
+2. **Lint:** `ruff check .`
+3. **Testlar:** haqiqiy PostgreSQL bilan bajariladi. Avval `manage.py check` va yozilmay qolgan migratsiyalar tekshiriladi, keyin migratsiyalar qo'llanadi, OpenAPI sxemasi tekshiriladi va `pytest --cov` ishga tushadi.
+4. **Docker:** image quriladi va smoke test (`/health/`) o'tkaziladi. `master` ga push bo'lganda image GitHub Container Registry'ga yuklanadi.
 
 ## Deploy (Render)
 
-`render.yaml` (Blueprint) bitta fayl orqali uchta servis yaratadi:
+`render.yaml` (Blueprint) uchta servis yaratadi:
 
 | Servis | Nima |
 |---|---|
-| `usta-api` | Django (Docker). Ishga tushganda `migrate`, `ensure_superuser` va `set_telegram_webhook` buyruqlarini o'zi bajaradi |
-| `usta-frontend` | React (statik sayt). `/api/*` so'rovlari `usta-api` ga yo'naltiriladi |
+| `usta-api` | Django (Docker). Ishga tushganda `migrate`, `ensure_superuser`, `set_telegram_webhook` |
+| `usta-frontend` | React statik sayt; `/api/*` va `/media/*` `usta-api` ga yo'naltiriladi |
 | `usta-db` | PostgreSQL |
 
-Birinchi marta: Render Dashboard → **New → Blueprint** → repozitoriyni tanlang. Keyin `usta-api` ning **Environment** bo'limida quyidagilarni qo'shing:
-
-| O'zgaruvchi | Nima uchun |
-|---|---|
-| `DJANGO_SUPERUSER_TELEFON`, `DJANGO_SUPERUSER_PASSWORD` | Admin akkaunti avtomatik yaratilishi uchun |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Telefon tasdiqlash va parolni tiklash uchun |
-
-Keyingi safar `master` ga push qilish kifoya: Render avtomatik deploy qiladi va yangi migratsiyalarni qo'llaydi.
+Birinchi marta: Render Dashboard → **New → Blueprint** → repozitoriyni tanlang. `usta-api` ning **Environment** bo'limiga `DJANGO_SUPERUSER_TELEFON`, `DJANGO_SUPERUSER_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` va `FRONTEND_URL` ni qo'shing. Keyin `master` ga push qilish kifoya.
 
 Bepul rejaning cheklovlari:
 
-- server 15 daqiqa so'rov kelmasa uxlab qoladi, keyingi birinchi so'rov sekinroq javob beradi;
-- bepul PostgreSQL bazasi yaratilganidan 30 kun o'tib o'chiriladi;
-- server diskiga yozilgan fayllar qayta ishga tushganda yo'qoladi.
+- server 15 daqiqa so'rov kelmasa uxlaydi, keyingi birinchi so'rov sekinroq javob beradi;
+- bepul baza 30 kundan keyin o'chiriladi;
+- **diskka yozilgan fayllar (ariza va portfolio rasmlari) qayta ishga tushganda yo'qoladi.** Haqiqiy foydalanuvchilar uchun rasmlarni S3 tipidagi xotirada (masalan, Cloudflare R2) saqlash kerak.
+
+## Yo'l xaritasi
+
+Platformani daromad keltiradigan mahsulotga aylantirish uchun keyingi qadamlar:
+
+1. **Rasmlarni tashqi xotiraga ko'chirish** (Cloudflare R2 / S3) — production uchun majburiy.
+2. **Telefon raqamni narx kelishilgandan keyin ochish** — mijoz bilan usta platformani chetlab o'tmasligi uchun.
+3. **Ustaning balansi va komissiya:**
+   - usta balansini Click yoki Payme orqali to'ldiradi;
+   - mijoz narxga rozi bo'lganda balansdan komissiya yechiladi;
+   - mijoz ustaga naqd yoki karta orqali to'layveradi.
+4. **Tuman bo'yicha qidiruv** — usta qaysi tumanlarga borishini belgilaydi.
+5. **Rus tili.**
+6. **Ariza ichida chat.**
+7. **Bitta arizaga bir nechta usta taklifi** — ustalar soni yetarli bo'lganda.

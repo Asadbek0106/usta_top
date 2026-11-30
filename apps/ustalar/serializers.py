@@ -1,7 +1,9 @@
+from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import Kategoriya, Shahar, Usta, Xizmat
+from .models import Ish, IshRasm, Kategoriya, Shahar, Usta, Xizmat
+from .services import javob_vaqti_daqiqa
 
 
 class ShaharSerializer(serializers.ModelSerializer):
@@ -58,11 +60,24 @@ class UstaListSerializer(serializers.ModelSerializer):
     tajriba_yil = serializers.IntegerField(read_only=True, default=None, help_text="Eng katta tajriba, yil")
     # Kirgan foydalanuvchi shu ustani saqlab qo'yganmi (mehmon uchun doim false)
     sevimli = serializers.BooleanField(read_only=True, default=False)
+    bajarilgan_soni = serializers.IntegerField(read_only=True, default=0,
+                                               help_text="Platforma orqali bajarilgan arizalar soni")
+    ishlar_soni = serializers.IntegerField(read_only=True, default=0, help_text="Portfoliodagi ishlar soni")
+    muqovalar = serializers.SerializerMethodField(help_text="Portfoliodan 3 tagacha kichik rasm (katalog uchun)")
 
     class Meta:
         model = Usta
         fields = ('id', 'ism', 'shahar', 'kategoriyalar', 'reyting', 'sharhlar_soni',
-                  'eng_arzon', 'tajriba_yil', 'sevimli')
+                  'eng_arzon', 'tajriba_yil', 'sevimli', 'bajarilgan_soni', 'ishlar_soni', 'muqovalar')
+
+    def get_muqovalar(self, obj) -> list[str]:
+        ishlar = getattr(obj, 'korinadigan_ishlar', None) or []
+        natija = []
+        for ish in ishlar[:3]:
+            rasmlar = list(ish.rasmlar.all())
+            if rasmlar:
+                natija.append(rasmlar[0].kichik.url)
+        return natija
 
 
 class UstaDetailSerializer(UstaListSerializer):
@@ -70,9 +85,17 @@ class UstaDetailSerializer(UstaListSerializer):
     shahar = ShaharSerializer(read_only=True)
     xizmatlar = XizmatSerializer(many=True, read_only=True)
 
+    javob_vaqti = serializers.SerializerMethodField(
+        help_text="Usta odatda necha daqiqada narx aytadi (mediana). Ma'lumot kam bo'lsa null",
+    )
+
     class Meta(UstaListSerializer.Meta):
         fields = ('id', 'ism', 'telefon', 'shahar', 'tavsif', 'xizmatlar',
-                  'reyting', 'sharhlar_soni', 'sevimli', 'yaratilgan')
+                  'reyting', 'sharhlar_soni', 'sevimli', 'yaratilgan',
+                  'bajarilgan_soni', 'ishlar_soni', 'javob_vaqti')
+
+    def get_javob_vaqti(self, obj) -> int | None:
+        return javob_vaqti_daqiqa(obj)
 
 
 class UstaCreateSerializer(serializers.ModelSerializer):
@@ -144,3 +167,136 @@ class UstaStatistikaSerializer(serializers.Serializer):
     sharhlar_soni = serializers.IntegerField()
     baholar = serializers.DictField(child=serializers.IntegerField())
     kategoriyalar = KategoriyaStatistikaSerializer(many=True)
+
+
+# --- Portfolio ---
+
+class IshRasmSerializer(serializers.ModelSerializer):
+    rasm = serializers.SerializerMethodField()
+    kichik = serializers.SerializerMethodField()
+
+    class Meta:
+        model = IshRasm
+        fields = ('id', 'rasm', 'kichik')
+
+    def get_rasm(self, obj) -> str:
+        return obj.rasm.url
+
+    def get_kichik(self, obj) -> str:
+        return obj.kichik.url
+
+
+class IshSerializer(serializers.ModelSerializer):
+    """Usta sahifasida mijoz ko'radigan ish."""
+
+    kategoriya = KategoriyaSerializer(read_only=True)
+    rasmlar = IshRasmSerializer(many=True, read_only=True)
+    tasdiqlangan = serializers.BooleanField(
+        read_only=True, help_text="Ish platformadagi bajarilgan arizaga bog'langan",
+    )
+    sana = serializers.SerializerMethodField(help_text="Ish bajarilgan (yoki qo'shilgan) sana")
+
+    class Meta:
+        model = Ish
+        fields = ('id', 'kategoriya', 'sarlavha', 'tavsif', 'narx', 'tasdiqlangan', 'sana', 'rasmlar')
+
+    def get_sana(self, obj) -> str:
+        return (obj.ariza.yangilangan if obj.ariza_id else obj.yaratilgan).isoformat()
+
+
+class IshimSerializer(IshSerializer):
+    """Usta o'z portfoliosini boshqarishi uchun (/ishlarim/)."""
+
+    kategoriya_id = serializers.PrimaryKeyRelatedField(
+        queryset=Kategoriya.objects.all(), source='kategoriya', write_only=True, required=False,
+    )
+    ariza_id = serializers.IntegerField(
+        required=False, allow_null=True,
+        help_text="Platformada bajarilgan arizangiz: ish \"platforma orqali bajarilgan\" belgisini oladi",
+    )
+    # Yaratishda rasmlar majburiy (multipart, bir nechta fayl "rasmlar" nomi bilan)
+    rasmlar_fayllar = serializers.ListField(
+        child=serializers.ImageField(), source='rasmlar', write_only=True, required=False,
+        min_length=1, max_length=settings.PORTFOLIO_RASM_SONI,
+        error_messages={
+            'min_length': "Kamida bitta rasm yuklang.",
+            'max_length': f"Ko'pi bilan {settings.PORTFOLIO_RASM_SONI} ta rasm yuklash mumkin.",
+        },
+    )
+
+    class Meta(IshSerializer.Meta):
+        fields = (*IshSerializer.Meta.fields, 'kategoriya_id', 'ariza_id', 'rasmlar_fayllar', 'yashirilgan')
+        read_only_fields = ('yashirilgan',)
+        extra_kwargs = {
+            'narx': {'min_value': 0},
+            'tavsif': {'max_length': 1000},
+        }
+
+    def to_internal_value(self, data):
+        # multipart'da fayllar "rasmlar" nomi bilan keladi (arizadagi kabi)
+        if hasattr(data, 'getlist'):
+            # QueryDict.copy() fayllarni deepcopy qiladi (sekin va xavfli), shuning uchun oddiy dict yasaymiz
+            toza = {k: data.get(k) for k in data.keys() if k != 'rasmlar'}
+            if 'rasmlar' in data:
+                toza['rasmlar_fayllar'] = data.getlist('rasmlar')
+            data = toza
+        return super().to_internal_value(data)
+
+    def validate_rasmlar_fayllar(self, rasmlar):
+        chegara = settings.ARIZA_RASM_HAJMI_MB
+        for rasm in rasmlar:
+            if rasm.size > chegara * 1024 * 1024:
+                raise serializers.ValidationError(f"«{rasm.name}» juda katta: har bir rasm {chegara} MB dan oshmasin.")
+        return rasmlar
+
+    def validate(self, attrs):
+        from apps.arizalar.models import Ariza
+
+        usta = self.context['request'].user.usta_profil
+        yaratish = self.instance is None
+
+        if yaratish and not attrs.get('rasmlar'):
+            raise serializers.ValidationError({'rasmlar': "Kamida bitta rasm yuklang."})
+        if not yaratish:
+            attrs.pop('rasmlar', None)  # tahrirlashda rasmlar alohida endpoint orqali qo'shiladi
+
+        if 'ariza_id' in attrs:
+            ariza_id = attrs.pop('ariza_id')
+            if ariza_id is None:
+                attrs['ariza'] = None
+            else:
+                ariza = Ariza.objects.filter(pk=ariza_id, usta=usta, status=Ariza.Status.BAJARILDI).first()
+                if ariza is None:
+                    raise serializers.ValidationError({'ariza_id': "Faqat o'zingiz bajargan arizani tanlash mumkin."})
+                band = Ish.objects.filter(ariza=ariza)
+                if self.instance is not None:
+                    band = band.exclude(pk=self.instance.pk)
+                if band.exists():
+                    raise serializers.ValidationError({'ariza_id': "Bu ariza boshqa ishga bog'langan."})
+                attrs['ariza'] = ariza
+                # Ish turi arizadan olinadi; narx berilmagan bo'lsa — platformada kelishilgan narx
+                attrs['kategoriya'] = ariza.kategoriya
+                if attrs.get('narx') is None and (yaratish or self.instance.narx is None):
+                    attrs['narx'] = ariza.kelishilgan_narx
+
+        kategoriya = attrs.get('kategoriya')
+        if yaratish and kategoriya is None:
+            raise serializers.ValidationError({'kategoriya_id': "Ish turini tanlang."})
+        ozgardi = kategoriya is not None and (yaratish or kategoriya != self.instance.kategoriya)
+        if ozgardi and not attrs.get('ariza') and not usta.xizmatlar.filter(kategoriya=kategoriya).exists():
+            raise serializers.ValidationError({'kategoriya_id': "Faqat o'z xizmatlaringizdan birini tanlang."})
+        return attrs
+
+
+class TartibSerializer(serializers.Serializer):
+    idlar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+
+class BogLanadiganArizaSerializer(serializers.Serializer):
+    """Portfolioga bog'lash mumkin bo'lgan bajarilgan ariza (tanlash ro'yxati uchun)."""
+
+    id = serializers.IntegerField()
+    kategoriya = KategoriyaSerializer()
+    tavsif = serializers.CharField()
+    kelishilgan_narx = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    sana = serializers.DateTimeField(source='yangilangan')

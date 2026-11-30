@@ -1,7 +1,8 @@
 // Reyting yorlig'i: hi-vis sariq — butun dizayndagi yagona yorqin rang
 export default function Reyting({ qiymat, soni }) {
   if (qiymat === null || qiymat === undefined) {
-    return <span className="reyting reyting--yoq">Hali baho yo'q</span>
+    // Baho yo'q — bu yomon degani emas, usta platformaga yaqinda qo'shilgan
+    return <span className="reyting reyting--yoq" title="Hali sharh qoldirilmagan">Yangi usta</span>
   }
   return (
     <span className="reyting" role="img" aria-label={`Reyting ${Number(qiymat).toFixed(1)} / 5, ${soni} ta sharh`}>

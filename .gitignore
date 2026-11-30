@@ -12,3 +12,6 @@ schema.yml
 .coverage
 htmlcov/
 .pytest_cache/
+
+# Claude yordamchi fayllari (skrinshotlar, vaqtinchalik arxivlar)
+Claude outputs/

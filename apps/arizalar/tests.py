@@ -1,10 +1,12 @@
 import io
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from PIL import Image
 
+from apps.core.exceptions import BiznesXatosi
 from apps.core.testing import BaseAPITestCase, ariza_yarat
 
 from . import services
@@ -289,7 +291,9 @@ class ArizaRasmTest(BaseAPITestCase):
         manzil = javob.data['rasmlar'][0]['rasm']
         self.assertTrue(manzil.startswith('/media/arizalar/'), manzil)
         self.assertTrue(manzil.endswith('.jpg'))
-        self.assertNotIn('a.jpg', manzil)  # asl fayl nomi saqlanmaydi
+        # Asl fayl nomi saqlanmaydi: nom — tasodifiy 32 belgili kod. ("'a.jpg' yo'q" deb tekshirib bo'lmaydi:
+        # tasodifiy kod 'a' bilan tugasa, manzil ham '...a.jpg' bo'lib qoladi va test 16 tadan birida yiqiladi)
+        self.assertRegex(manzil, r'/[0-9a-f]{32}\.jpg$')
         self.assertEqual(javob.data['tarix'][0]['izoh'], '2 ta rasm biriktirildi')
 
         # Usta ham shu rasmlarni ko'radi
@@ -331,6 +335,37 @@ class ArizaRasmTest(BaseAPITestCase):
         rasm = self.client.get(javob.data['rasmlar'][0]['rasm'])
         self.assertEqual(rasm.status_code, 200)
         self.assertEqual(rasm['Content-Type'], 'image/jpeg')
+
+    def test_rasm_kichraytiriladi_va_exif_ochiriladi(self):
+        """Telefon rasmidagi GPS (mijozning uyi) va ortiqcha hajm saqlanmasligi kerak."""
+        exif = Image.Exif()
+        exif[0x0110] = 'Telefon modeli'  # Model
+        exif[0x8825] = {2: (41.0, 18.0, 0.0), 4: (69.0, 15.0, 0.0)}  # GPSInfo: Toshkent koordinatasi
+        buf = io.BytesIO()
+        Image.new('RGB', (3000, 2000), (10, 120, 60)).save(buf, format='PNG', exif=exif)
+        fayl = SimpleUploadedFile('uy.png', buf.getvalue(), content_type='image/png')
+
+        self.kirish(self.mijoz)
+        javob = self.client.post(ARIZALAR, self.malumot(rasmlar=[fayl]), format='multipart')
+        self.assertEqual(javob.status_code, 201, javob.data)
+
+        saqlangan = ArizaRasm.objects.get()
+        self.assertTrue(saqlangan.rasm.name.endswith('.jpg'))
+        with saqlangan.rasm.open('rb') as f, Image.open(f) as rasm:
+            self.assertEqual(rasm.format, 'JPEG')
+            self.assertLessEqual(max(rasm.size), 1600)
+            self.assertEqual(dict(rasm.getexif()), {})
+
+    def test_ariza_ochirilsa_rasm_fayli_ham_ochadi(self):
+        self.kirish(self.mijoz)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(ARIZALAR, self.malumot(rasmlar=[rasm_fayli()]), format='multipart')
+        rasm = ArizaRasm.objects.get()
+        nomi, ombor = rasm.rasm.name, rasm.rasm.storage
+        self.assertTrue(ombor.exists(nomi))
+        with self.captureOnCommitCallbacks(execute=True):
+            rasm.ariza.delete()
+        self.assertFalse(ombor.exists(nomi))
 
 
 class SharhTest(BaseAPITestCase):
@@ -515,3 +550,81 @@ class SharhJavobTest(BaseAPITestCase):
         self.kirish(self.mijoz)
         self.client.post(f'{ARIZALAR}{self.ariza.pk}/sharh/', {'baho': 5, 'usta_javobi': 'soxta'}, format='json')
         self.assertEqual(Sharh.objects.get().usta_javobi, '')
+
+
+@override_settings(TELEGRAM_BOT_TOKEN='test-token')
+@patch('apps.arizalar.bildirishnomalar.xabar_yubor', return_value={'ok': True})
+class BildirishnomaTest(BaseAPITestCase):
+    """Ariza holati o'zgarganda kerakli odamga (va faqat unga) Telegram xabari ketadi."""
+
+    def setUp(self):
+        super().setUp()
+        for user, chat in ((self.usta.user, 100), (self.mijoz, 200)):
+            user.telegram_chat_id = chat
+            user.save(update_fields=['telegram_chat_id'])
+        self.mijoz.refresh_from_db()
+
+    def oluvchilar(self, xabar_yubor):
+        return [c.args[0] for c in xabar_yubor.call_args_list]
+
+    def test_yangi_ariza_ustaga_boradi(self, xabar_yubor):
+        self.kirish(self.mijoz)
+        malumot = {'usta': self.usta.pk, 'kategoriya': self.santexnik.pk, 'tavsif': 'Kran', 'manzil': 'Chilonzor'}
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(ARIZALAR, malumot, format='json').status_code, 201)
+        self.assertEqual(self.oluvchilar(xabar_yubor), [100])
+        self.assertIn('Yangi ariza', xabar_yubor.call_args.args[1])
+
+    def test_butun_jarayon(self, xabar_yubor):
+        ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik)
+        with self.captureOnCommitCallbacks(execute=True):
+            services.narx_taklif_qilish(ariza, narx=Decimal(150000), kim=self.usta.user)
+        self.assertEqual(self.oluvchilar(xabar_yubor), [200])
+        self.assertIn("150 000 so'm", xabar_yubor.call_args.args[1])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            services.narxga_rozilik(ariza, kim=self.mijoz)
+            services.bajarildi_deb_belgilash(ariza, kim=self.usta.user)
+        self.assertEqual(self.oluvchilar(xabar_yubor), [200, 100, 200])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            services.sharh_qoldirish(ariza, baho=5, matn='Zo\'r')
+        self.assertEqual(self.oluvchilar(xabar_yubor)[-1], 100)
+
+    def test_bekor_qilinsa_ikkinchi_tomonga_boradi(self, xabar_yubor):
+        ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik)
+        with self.captureOnCommitCallbacks(execute=True):
+            services.bekor_qilish(ariza, kim=self.mijoz)
+        self.assertEqual(self.oluvchilar(xabar_yubor), [100])
+
+    def test_ochirilgan_yoki_ulanmagan_bolsa_yuborilmaydi(self, xabar_yubor):
+        self.usta.user.bildirishnomalar = False
+        self.usta.user.save(update_fields=['bildirishnomalar'])
+        ariza = ariza_yarat(mijoz=self.begona_mijoz, usta=self.usta, kategoriya=self.santexnik)
+        with self.captureOnCommitCallbacks(execute=True):
+            services.narx_taklif_qilish(ariza, narx=Decimal(1000), kim=self.usta.user)  # mijoz ulanmagan
+            services.bekor_qilish(ariza, kim=self.begona_mijoz)  # usta o'chirib qo'ygan
+        xabar_yubor.assert_not_called()
+
+    def test_xato_bilan_tugagan_amal_haqida_xabar_ketmaydi(self, xabar_yubor):
+        ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik,
+                            status=Ariza.Status.BAJARILDI)
+        with self.captureOnCommitCallbacks(execute=True), self.assertRaises(BiznesXatosi):
+            services.bekor_qilish(ariza, kim=self.mijoz)
+        xabar_yubor.assert_not_called()
+
+    def test_botni_bloklagan_foydalanuvchi_uziladi(self, xabar_yubor):
+        xabar_yubor.return_value = {'ok': False, 'error_code': 403, 'description': 'Forbidden: bot was blocked'}
+        ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik)
+        with self.captureOnCommitCallbacks(execute=True):
+            services.narx_taklif_qilish(ariza, narx=Decimal(1000), kim=self.usta.user)
+        self.mijoz.refresh_from_db()
+        self.assertIsNone(self.mijoz.telegram_chat_id)
+
+    def test_html_belgilar_xavfsiz(self, xabar_yubor):
+        self.mijoz.first_name = '<b>Ali</b>'
+        self.mijoz.save(update_fields=['first_name'])
+        ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik)
+        with self.captureOnCommitCallbacks(execute=True):
+            services.bekor_qilish(ariza, kim=self.mijoz)
+        self.assertIn('&lt;b&gt;Ali&lt;/b&gt;', xabar_yubor.call_args.args[1])

@@ -75,6 +75,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop('password2')
         validated_data.pop('kod', None)
         tasdiq = validated_data.pop('tasdiq', None)
+        if tasdiq is not None:
+            # Raqamni tasdiqlagan Telegram chat'iga keyin ariza bildirishnomalari yuboriladi
+            validated_data['telegram_chat_id'] = tasdiq.chat_id
         user = User.objects.create_user(**validated_data)
         if tasdiq is not None:
             TelefonTasdiq.objects.filter(pk=tasdiq.pk).update(ishlatilgan=True)
@@ -109,11 +112,16 @@ class ParolTiklashSerializer(serializers.Serializer):
 
 class UserSerializer(serializers.ModelSerializer):
     usta_mi = serializers.SerializerMethodField()
+    telegram_ulangan = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'telefon', 'first_name', 'last_name', 'email', 'usta_mi', 'date_joined')
+        fields = ('id', 'telefon', 'first_name', 'last_name', 'email', 'usta_mi',
+                  'telegram_ulangan', 'bildirishnomalar', 'date_joined')
         read_only_fields = ('telefon', 'date_joined')
+
+    def get_telegram_ulangan(self, obj) -> bool:
+        return obj.telegram_chat_id is not None
 
     def get_usta_mi(self, obj) -> bool:
         return hasattr(obj, 'usta_profil')

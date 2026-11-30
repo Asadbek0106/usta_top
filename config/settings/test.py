@@ -36,3 +36,5 @@ MEDIA_ROOT = tempfile.mkdtemp(prefix='usta-test-media-')
 TELEGRAM_BOT_TOKEN = ''
 TELEGRAM_BOT_USERNAME = ''
 TELEFON_TASDIQLASH = False
+BILDIRISHNOMA_FONDA = False  # testlarda xabar darhol (bir oqimda) yuboriladi
+FRONTEND_URL = ''

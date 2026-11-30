@@ -9,7 +9,10 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.arizalar.models import Ariza, ArizaTarixi, Sharh
-from apps.ustalar.models import Kategoriya, Shahar, Usta, Xizmat
+from apps.ustalar.models import Ish, Kategoriya, Shahar, Usta, Xizmat
+from apps.ustalar.portfolio import ish_yaratish
+
+from ._namuna_rasmlar import namuna_rasm
 
 SHAHARLAR = ['Toshkent', 'Samarqand', 'Buxoro', 'Andijon', 'Namangan']
 KATEGORIYALAR = [
@@ -21,13 +24,59 @@ KATEGORIYALAR = [
 ]
 PAROL = 'Demo12345!'
 
+# Taqdimotda haqiqiy platformadek ko'rinishi uchun: o'zbekcha ismlar, tavsiflar va sharhlar
+USTALAR = [
+    ('Jasur', 'Karimov', "Santexnika va isitish tizimlari. Kran, unitaz, suv isitgich o'rnatish va ta'mirlash."),
+    ('Bekzod', "To'xtayev", "Uy va ofis elektr tarmoqlari: rozetka, avtomat, yoritish. Ishga kafolat beraman."),
+    ('Sardor', 'Rahimov', "Kafel va laminat yotqizish. Hammom va oshxonani to'liq ta'mirlash."),
+    ('Otabek', 'Yusupov', "Konditsioner o'rnatish, tozalash va freon to'ldirish. Barcha markalar bilan ishlayman."),
+    ('Dilshod', 'Nazarov', "Buyurtma asosida oshxona va shkaf mebellari, eski mebelni ta'mirlash."),
+    ('Rustam', 'Ergashev', "Elektrik va santexnik ishlar. Shoshilinch chaqiruvlarga tez boraman."),
+    ('Akmal', 'Sobirov', "Kafelchi, 10 yildan ortiq tajriba. Toza va aniq ish."),
+    ('Shoxrux', 'Aliyev', "Mebel yig'ish va o'rnatish, IKEA va boshqa mebellar."),
+    ('Farrux', 'Mirzayev', "Konditsioner va maishiy texnika ustasi."),
+    ('Ulug\'bek', 'Qodirov', "Santexnik, quvurlarni almashtirish."),
+]
+MIJOZLAR = ['Nodira', 'Aziz', 'Malika', 'Timur', 'Gulnoza']
+SHARHLAR = {
+    5: ["Hammasi a'lo, o'z vaqtida keldi va tez bajardi.", "Narxni oldindan aytgani yoqdi, keyin hech narsa qo'shmadi.",
+        "Juda toza ishladi, tavsiya qilaman."],
+    4: ["Ish yaxshi, faqat biroz kechikib keldi.", "Sifatli bajardi, narxi ham o'rtacha."],
+    3: ["Ish bajarildi, lekin ikki marta chaqirishga to'g'ri keldi."],
+}
+TAVSIFLAR = {
+    'santexnik': "Oshxonadagi kran oqyapti, almashtirish kerak",
+    'elektrik': "Yotoqxonada ikkita rozetka ishlamayapti",
+    'kafelchi': "Hammom polini kafel bilan yotqizish, taxminan 6 kv.m",
+    'konditsioner': "Konditsionerni tozalash va freon tekshirish",
+    'mebelchi': "Shkaf eshigi qiyshayib qolgan, tuzatish kerak",
+}
+# Portfolio ishlari: (kategoriya slug, sarlavha, tavsif)
+PORTFOLIO = {
+    'santexnik': [("Oshxonada kran va sifon almashtirish",
+                   "Eski kran olib tashlandi, yangi aralashtirgich va sifon o'rnatildi."),
+                  ("Hammomda rakovina o'rnatish", "Rakovina, kran va quvurlar ulandi, oqish tekshirildi.")],
+    'elektrik': [("Yotoqxonada rozetka va yoritish", "Ikkita rozetka va kalit almashtirildi, simlar yangilandi."),
+                 ("Koridorda yangi rozetkalar", "Devorga yashirin sim tortildi, 3 ta rozetka chiqarildi.")],
+    'kafelchi': [("Hammom polini kafel bilan qoplash", "6 kv.m pol, eski qoplama olib tashlanib tekislandi."),
+                 ("Oshxona fartugi", "Ish stoli ustidagi devor kafel bilan qoplandi."),
+                 ("Hammom devorlari", "Shiftgacha kafel, chok rangi mijoz bilan kelishildi.")],
+    'konditsioner': [("Konditsioner o'rnatish", "Ichki va tashqi blok o'rnatildi, freon tekshirildi."),
+                     ("Konditsionerni tozalash", "Filtrlar va radiator yuvildi, drenaj tozalandi.")],
+    'mebelchi': [("Buyurtma asosida shkaf", "Uch eshikli shkaf, o'lcham bo'yicha yasaldi va o'rnatildi."),
+                 ("Oshxona mebelini yig'ish", "Tayyor mebel yig'ildi, eshiklar sozlandi.")],
+}
+
+MANZILLAR = ["Chilonzor tumani, 9-kvartal", "Yunusobod tumani, 4-mavze", "Mirzo Ulug'bek tumani",
+             "Sergeli tumani, 7-mavze", "Yakkasaroy tumani"]
+
 
 class Command(BaseCommand):
     help = "Sinov uchun demo ma'lumotlar yaratadi (qayta ishga tushirsa ham dublikat qilmaydi)"
 
-    def foydalanuvchi(self, telefon, ism):
+    def foydalanuvchi(self, telefon, ism, familiya=''):
         user = User.objects.filter(telefon=telefon).first()
-        return user or User.objects.create_user(telefon, PAROL, first_name=ism)
+        return user or User.objects.create_user(telefon, PAROL, first_name=ism, last_name=familiya)
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
@@ -46,12 +95,13 @@ class Command(BaseCommand):
 
         ustalar = []
         for i in range(1, 11):
-            user = self.foydalanuvchi(f'+99890000{i:04d}', f'Usta {i}')
+            ism, familiya, tavsif = USTALAR[i - 1]
+            user = self.foydalanuvchi(f'+99890000{i:04d}', ism, familiya)
             usta, _ = Usta.objects.get_or_create(
                 user=user,
                 defaults={
                     'shahar': random.choice(shaharlar),
-                    'tavsif': f"{i} yillik tajribaga ega usta",
+                    'tavsif': tavsif,
                     'tasdiqlangan': i <= 8,
                 },
             )
@@ -66,12 +116,14 @@ class Command(BaseCommand):
                 )
             ustalar.append(usta)
 
-        mijozlar = [self.foydalanuvchi(f'+99891000{i:04d}', f'Mijoz {i}') for i in range(1, 6)]
+        mijozlar = [self.foydalanuvchi(f'+99891000{i:04d}', MIJOZLAR[i - 1]) for i in range(1, 6)]
 
         if not Ariza.objects.exists():
             tasdiqlangan_ustalar = [u for u in ustalar if u.tasdiqlangan]
             hozir = timezone.now()
-            for _ in range(40):
+            # Har bir ustaning o'z tezligi: kimdir 20 daqiqada, kimdir yarim kunda narx aytadi
+            tezlik = {u.pk: random.choice([20, 40, 75, 150, 360]) for u in tasdiqlangan_ustalar}
+            for _ in range(60):
                 usta = random.choice(tasdiqlangan_ustalar)
                 xizmat = random.choice(list(usta.xizmatlar.all()))
                 status = random.choice(Ariza.Status.values)
@@ -88,8 +140,8 @@ class Command(BaseCommand):
                     mijoz=mijoz,
                     usta=usta,
                     kategoriya=xizmat.kategoriya,
-                    tavsif="Uyda ta'mirlash ishi kerak",
-                    manzil="Toshkent, Chilonzor tumani",
+                    tavsif=TAVSIFLAR.get(xizmat.kategoriya.slug, "Uyda ta'mirlash ishi kerak"),
+                    manzil=random.choice(MANZILLAR),
                     status=status,
                     taklif_narx=taklif,
                     kelishilgan_narx=narx,
@@ -97,16 +149,17 @@ class Command(BaseCommand):
                 Ariza.objects.filter(pk=ariza.pk).update(yaratilgan=yaratilgan, yangilangan=yangilangan)
 
                 tarix = [ArizaTarixi(ariza=ariza, yangi_status=Ariza.Status.YANGI, kim=mijoz, vaqt=yaratilgan)]
+                taklif_vaqti = yaratilgan + timedelta(
+                    minutes=random.randint(tezlik[usta.pk] // 2, tezlik[usta.pk] * 2))
                 if taklif is not None:
-                    oraliq = (yangilangan - yaratilgan) / 3
                     tarix.append(ArizaTarixi(ariza=ariza, eski_status=Ariza.Status.YANGI,
                                              yangi_status=Ariza.Status.NARX_TAKLIF, kim=usta.user,
                                              izoh=f"Taklif: {int(taklif):,} so'm".replace(',', ' '),
-                                             vaqt=yaratilgan + oraliq))
+                                             vaqt=taklif_vaqti))
                 if status in (Ariza.Status.QABUL, Ariza.Status.BAJARILDI):
                     tarix.append(ArizaTarixi(ariza=ariza, eski_status=Ariza.Status.NARX_TAKLIF,
                                              yangi_status=Ariza.Status.QABUL, kim=mijoz,
-                                             vaqt=yaratilgan + 2 * oraliq))
+                                             vaqt=taklif_vaqti + (yangilangan - taklif_vaqti) / 2))
                 if status == Ariza.Status.BAJARILDI:
                     tarix.append(ArizaTarixi(ariza=ariza, eski_status=Ariza.Status.QABUL,
                                              yangi_status=Ariza.Status.BAJARILDI, kim=usta.user, vaqt=yangilangan))
@@ -117,14 +170,37 @@ class Command(BaseCommand):
 
                 if status == Ariza.Status.BAJARILDI:
                     javob = random.random() < 0.5
+                    baho = random.choice([3, 4, 4, 5, 5, 5])
                     sharh = Sharh.objects.create(
-                        ariza=ariza, baho=random.randint(3, 5), matn="Ish sifatli bajarildi",
+                        ariza=ariza, baho=baho, matn=random.choice(SHARHLAR[baho]),
                         usta_javobi="Rahmat! Yana murojaat qiling." if javob else '',
                         javob_vaqti=yangilangan + timedelta(hours=3) if javob else None,
                     )
                     Sharh.objects.filter(pk=sharh.pk).update(yaratilgan=yangilangan)
 
+        if not Ish.objects.exists():
+            self.portfolio_yarat(ustalar)
+
         self.stdout.write(self.style.SUCCESS(
             f"Tayyor: {Usta.objects.count()} usta, {User.objects.count()} foydalanuvchi, "
+            f"{Ish.objects.count()} portfolio ishi, "
             f"{Ariza.objects.count()} ariza, {Sharh.objects.count()} sharh. Parol: {PAROL}"
         ))
+
+    def portfolio_yarat(self, ustalar):
+        """Tasdiqlangan ustalarning ko'piga 1–3 ta ish. Bittasi bajarilgan arizaga bog'lanadi (ishonch belgisi)."""
+        variant = 0
+        for usta in [u for u in ustalar if u.tasdiqlangan][:6]:
+            for xizmat in usta.xizmatlar.select_related('kategoriya'):
+                namunalar = PORTFOLIO.get(xizmat.kategoriya.slug, [])
+                for sarlavha, tavsif in namunalar[:random.randint(1, 2)]:
+                    ariza = (Ariza.objects.filter(usta=usta, kategoriya=xizmat.kategoriya,
+                                                  status=Ariza.Status.BAJARILDI, portfolio_ishi__isnull=True)
+                             .first())
+                    rasmlar = [namuna_rasm(xizmat.kategoriya.slug, variant + k) for k in range(random.randint(1, 3))]
+                    variant += 3
+                    narx = ariza.kelishilgan_narx if ariza else xizmat.narx_dan + random.randrange(2, 10) * 50000
+                    ish_yaratish(
+                        usta, rasmlar=rasmlar, kategoriya=xizmat.kategoriya, sarlavha=sarlavha, tavsif=tavsif,
+                        narx=narx, ariza=ariza,
+                    )

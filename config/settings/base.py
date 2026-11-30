@@ -103,6 +103,9 @@ MEDIA_ROOT = Path(env('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
 # Bitta arizaga nechta rasm va har biri necha MB gacha bo'lishi mumkin
 ARIZA_RASM_SONI = 5
 ARIZA_RASM_HAJMI_MB = 5
+# Usta portfoliosi: bitta ishda nechta rasm, bitta ustada nechta ish
+PORTFOLIO_RASM_SONI = 10
+PORTFOLIO_ISH_SONI = 30
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -169,6 +172,11 @@ TELEFON_TASDIQLASH = env.bool('TELEFON_TASDIQLASH', default=bool(TELEGRAM_BOT_TO
 # Kod qancha vaqt amal qiladi va bitta kodni necha marta noto'g'ri kiritish mumkin
 TASDIQ_KOD_MUDDATI = timedelta(minutes=10)
 TASDIQ_KOD_URINISHLAR = 5
+# Ariza bildirishnomalarida "Arizani ochish" tugmasi shu manzilga olib boradi (masalan https://usta.uz).
+# Telegram faqat https havolani tugma qiladi, shuning uchun lokalda tugma chiqmaydi.
+FRONTEND_URL = env('FRONTEND_URL', default='')
+# Xabar fonda (alohida oqimda) yuboriladi: Telegram sekin javob bersa ham sayt kutib qolmaydi
+BILDIRISHNOMA_FONDA = True
 
 
 # --- Admin panel (django-unfold) ---
@@ -180,7 +188,7 @@ UNFOLD = {
     'SITE_HEADER': "Usta",
     'SITE_SUBHEADER': "Boshqaruv paneli",
     'SITE_SYMBOL': 'handyman',  # Material Symbols nomi
-    'SITE_URL': env('FRONTEND_URL', default='/'),
+    'SITE_URL': FRONTEND_URL or '/',
     'SHOW_HISTORY': True,
     'SHOW_VIEW_ON_SITE': False,
     'SHOW_BACK_BUTTON': True,

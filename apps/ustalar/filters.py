@@ -1,7 +1,7 @@
 import django_filters
 from django.db.models import Exists, OuterRef
 
-from .models import Usta, Xizmat
+from .models import Ish, Usta, Xizmat
 
 
 class UstaFilter(django_filters.FilterSet):
@@ -11,10 +11,16 @@ class UstaFilter(django_filters.FilterSet):
         method='filter_xizmat', label="Eng ko'pi bilan shu narxdan boshlanadigan xizmat",
     )
     reyting_min = django_filters.NumberFilter(field_name='reyting', lookup_expr='gte', label="Minimal reyting")
+    ishlar_bor = django_filters.BooleanFilter(method='filter_ishlar_bor', label="Faqat portfoliosi bor ustalar")
 
     class Meta:
         model = Usta
-        fields = ['shahar', 'kategoriya', 'narx_max', 'reyting_min']
+        fields = ['shahar', 'kategoriya', 'narx_max', 'reyting_min', 'ishlar_bor']
+
+    def filter_ishlar_bor(self, queryset, name, value):
+        if not value:
+            return queryset
+        return queryset.filter(Exists(Ish.objects.korinadigan().filter(usta=OuterRef('pk'))))
 
     def filter_xizmat(self, queryset, name, value):
         # Bu metod faqat bir marta, filter_queryset ichida ishlatiladi (pastga qarang)
