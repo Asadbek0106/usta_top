@@ -68,7 +68,7 @@ function UstaTafsiloti({ id }) {
             </p>
           )}
         </div>
-        {user && user.telefon !== usta.telefon && (
+        {user && !usta.menikimi && (
           <div className="usta-sahifa__belgilar">
             <SevimliTugma ustaId={usta.id} sevimli={usta.sevimli} ozgardi={(v) => ozgartir((u) => ({ ...u, sevimli: v }))} />
           </div>
@@ -185,7 +185,7 @@ function ArizaFormasi({ usta }) {
       </aside>
     )
   }
-  if (user.telefon === usta.telefon) {
+  if (usta.menikimi) {
     return (
       <aside className="ariza-forma">
         <h2>Bu sizning profilingiz</h2>
