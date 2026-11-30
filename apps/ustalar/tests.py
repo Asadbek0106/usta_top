@@ -404,6 +404,38 @@ class StatistikaTest(BaseAPITestCase):
         self.assertIsNone(d['reyting'])
         self.assertEqual(d['daromad'], 0)
 
+    def test_demo_belgisi_faqat_debugda(self):
+        # Test ustasining telefoni demo_data prefiksiga mos (+99890000...), lekin DEBUG=False — demo emas
+        self.kirish(self.usta.user)
+        self.assertFalse(self.client.get(STATISTIKA).data['demo'])
+        with self.settings(DEBUG=True):
+            self.assertTrue(self.client.get(STATISTIKA).data['demo'])
+            haqiqiy = usta_yarat('+998935550000', shahar=self.shahar, kategoriyalar=[self.santexnik])
+            self.kirish(haqiqiy.user)
+            self.assertFalse(self.client.get(STATISTIKA).data['demo'])
+
+    def test_davr_tanlanadi_va_raqamlar_grafik_bilan_mos(self):
+        eski = self.ariza(Ariza.Status.BAJARILDI, narx=100000)
+        Ariza.objects.filter(pk=eski.pk).update(yaratilgan=timezone.now() - timedelta(days=150))
+        self.ariza(Ariza.Status.BAJARILDI, narx=200000)
+        self.ariza(Ariza.Status.BEKOR)
+        self.kirish(self.usta.user)
+        for oylar, kutilgan_arizalar, kutilgan_daromad in ((3, 2, 200000), (12, 3, 300000)):
+            d = self.client.get(STATISTIKA, {'oylar': oylar}).data
+            self.assertEqual(len(d['oylar']), oylar)
+            self.assertEqual(d['davr']['oylar_soni'], oylar)
+            self.assertEqual(d['davr']['arizalar'], kutilgan_arizalar)
+            self.assertEqual(d['davr']['daromad'], kutilgan_daromad)
+            # Kartochkadagi jami = grafikdagi ustunlar yig'indisi (bitta davr, bitta manba)
+            self.assertEqual(d['davr']['arizalar'], sum(o['arizalar'] for o in d['oylar']))
+            self.assertEqual(d['davr']['daromad'], sum(o['daromad'] for o in d['oylar']))
+        self.assertEqual(self.client.get(STATISTIKA, {'oylar': 3}).data['davr']['bajarish_foizi'], 50)
+
+    def test_notogri_davr(self):
+        self.kirish(self.usta.user)
+        for qiymat in ('5', 'abc', '0'):
+            self.assertEqual(self.client.get(STATISTIKA, {'oylar': qiymat}).status_code, 400)
+
     def test_faqat_usta_uchun(self):
         self.kirish(self.mijoz)
         self.assertEqual(self.client.get(STATISTIKA).status_code, 403)

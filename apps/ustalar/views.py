@@ -1,8 +1,9 @@
 from django.db.models import Exists, OuterRef, Prefetch, Subquery
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter
 from rest_framework.permissions import (
     AllowAny,
@@ -35,6 +36,8 @@ from .serializers import (
     XizmatimSerializer,
 )
 from .services import usta_statistikasi
+
+STATISTIKA_DAVRLARI = (3, 6, 12)
 
 
 class ShaharViewSet(viewsets.ReadOnlyModelViewSet):
@@ -128,11 +131,23 @@ class UstaViewSet(
         sahifa = self.paginate_queryset(qs)
         return self.get_paginated_response(UstaListSerializer(sahifa, many=True).data)
 
-    @extend_schema(responses=UstaStatistikaSerializer)
+    @extend_schema(responses=UstaStatistikaSerializer, parameters=[
+        OpenApiParameter('oylar', int, enum=list(STATISTIKA_DAVRLARI), description="Davr, oy (sukut 6)"),
+    ])
     @action(detail=False, methods=['get'], url_path='men/statistika', permission_classes=[IsUsta])
     def statistika(self, request):
-        """Ustaning shaxsiy statistikasi: arizalar, daromad, oylar kesimida va baholar."""
-        return Response(usta_statistikasi(request.user.usta_profil))
+        """Ustaning shaxsiy statistikasi: arizalar, daromad, oylar kesimida va baholar.
+
+        `?oylar=3|6|12` — davr (sukut 6). `davr` bloki va `oylar` grafigi shu davrga tegishli.
+        """
+        try:
+            oylar = int(request.query_params.get('oylar', 6))
+        except ValueError:
+            oylar = 0
+        if oylar not in STATISTIKA_DAVRLARI:
+            davrlar = ', '.join(map(str, STATISTIKA_DAVRLARI))
+            raise ValidationError({'oylar': f"Davr {davrlar} oydan biri bo'lishi kerak."})
+        return Response(usta_statistikasi(request.user.usta_profil, oylar_soni=oylar))
 
     @extend_schema(methods=['GET'], responses=UstaDetailSerializer)
     @extend_schema(methods=['PATCH'], request=UstaUpdateSerializer, responses=UstaDetailSerializer)
@@ -151,7 +166,7 @@ class UstaViewSet(
             .prefetch_related('xizmatlar__kategoriya')
             .get(pk=usta.pk)
         )
-        return Response(UstaDetailSerializer(usta).data)
+        return Response(UstaDetailSerializer(usta, context={'request': request}).data)
 
 
 class XizmatimViewSet(viewsets.ModelViewSet):

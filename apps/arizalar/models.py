@@ -46,6 +46,10 @@ class Ariza(TimeStampedModel):
     )
     taklif_izoh = models.TextField("Taklif izohi", blank=True)
     kelishilgan_narx = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # Ustaning o'zi uchun ichki eslatma ("material olib borish kerak"). Mijozga hech qachon ko'rinmaydi
+    # va ariza tarixiga yozilmaydi.
+    usta_eslatmasi = models.TextField("Ustaning ichki eslatmasi", blank=True)
+    eslatma_yangilangan = models.DateTimeField("Eslatma yangilangan", null=True, blank=True)
 
     class Meta:
         verbose_name = "Ariza"
@@ -79,6 +83,18 @@ class Ariza(TimeStampedModel):
 
     def otish_mumkinmi(self, yangi_status):
         return yangi_status in self.OTISHLAR.get(self.status, set())
+
+    @property
+    def aloqa_ochiq(self):
+        """Telefon raqamlar faqat narx kelishilgandan keyin ochiladi.
+
+        Ungacha mijoz va usta ariza orqali gaplashadi: mijoz raqamini begona ustaga bermaydi,
+        usta esa narx kelishilmasdan mijozni platformadan tashqariga olib chiqa olmaydi.
+        Bekor qilingan arizada raqam faqat narx kelishilgan bo'lsa ko'rinadi (ular allaqachon gaplashgan).
+        """
+        return self.kelishilgan_narx is not None and self.status in (
+            self.Status.QABUL, self.Status.BAJARILDI, self.Status.BEKOR,
+        )
 
 
 def ariza_rasmi_yoli(instance, filename):

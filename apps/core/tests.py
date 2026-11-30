@@ -2,9 +2,11 @@ import os
 from io import StringIO
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.db.utils import OperationalError
 from django.test import TestCase, override_settings
+from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.arizalar.models import Ariza, ArizaTarixi, Sharh
@@ -142,3 +144,122 @@ class AdminPanelTest(BaseAPITestCase):
         })
         self.begona_usta.refresh_from_db()
         self.assertTrue(self.begona_usta.tasdiqlangan)
+
+
+# --- Xavfsizlik: cheklovlar, so'rov hajmi, katta rasmlar ---
+
+LOGIN = '/api/v1/auth/login/'
+
+
+class LoginCheklovTest(APITestCase):
+    """Login cheklovini soxta X-Forwarded-For yoki IP almashtirish bilan chetlab o'tib bo'lmaydi."""
+
+    def setUp(self):
+        cache.clear()
+
+    def urin(self, telefon='+998901234567', **sarlavhalar):
+        return self.client.post(LOGIN, {'telefon': telefon, 'password': 'notogri'}, format='json',
+                                **sarlavhalar).status_code
+
+    def test_soxta_x_forwarded_for_cheklovni_chetlab_otmaydi(self):
+        javoblar = [self.urin(HTTP_X_FORWARDED_FOR=f'10.0.0.{i}, 203.0.113.7') for i in range(6)]
+        self.assertEqual(javoblar[:5], [401] * 5)
+        self.assertEqual(javoblar[5], 429)
+
+    @override_settings(KLIENT_IP_SARLAVHALARI=['True-Client-IP'])
+    def test_cloudflare_sarlavhasi_boyicha_har_mijoz_alohida(self):
+        for _ in range(5):
+            self.urin(HTTP_TRUE_CLIENT_IP='198.51.100.1')
+        self.assertEqual(self.urin(HTTP_TRUE_CLIENT_IP='198.51.100.1'), 429)
+        # Boshqa mijoz (boshqa raqam bilan) bloklanmaydi
+        self.assertEqual(self.urin('+998907654321', HTTP_TRUE_CLIENT_IP='198.51.100.2'), 401)
+
+    @override_settings(KLIENT_IP_SARLAVHALARI=['True-Client-IP'])
+    def test_notogri_sarlavha_qiymati_etiborga_olinmaydi(self):
+        javoblar = [self.urin(HTTP_TRUE_CLIENT_IP=f'soxta-{i}') for i in range(6)]
+        self.assertEqual(javoblar[5], 429)  # REMOTE_ADDR bo'yicha hisoblandi
+
+    @override_settings(KLIENT_IP_SARLAVHALARI=['True-Client-IP'])
+    def test_bitta_raqamga_turli_iplardan_urinish_cheklangan(self):
+        javoblar = [self.urin(HTTP_TRUE_CLIENT_IP=f'198.51.100.{i}') for i in range(11)]
+        self.assertEqual(javoblar[:10], [401] * 10)
+        self.assertEqual(javoblar[10], 429)
+
+    def test_telefon_yozilishi_farq_qilsa_ham_bitta_hisob(self):
+        cache.clear()
+        with override_settings(KLIENT_IP_SARLAVHALARI=['True-Client-IP']):
+            for i in range(10):
+                yozuv = '+998 90 123-45-67' if i % 2 else '998901234567'
+                self.urin(yozuv, HTTP_TRUE_CLIENT_IP=f'198.51.100.{i}')
+            self.assertEqual(self.urin('+998901234567', HTTP_TRUE_CLIENT_IP='198.51.100.99'), 429)
+
+
+class AdminKirishCheklovTest(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    @override_settings(ADMIN_KIRISH_CHEKLOVI=(3, 900))
+    def test_admin_login_cheklangan(self):
+        javoblar = [
+            self.client.post('/admin/login/', {'username': '+998901234567', 'password': 'x'},
+                             HTTP_X_FORWARDED_FOR=f'10.0.0.{i}').status_code
+            for i in range(4)
+        ]
+        self.assertEqual(javoblar[:3], [200, 200, 200])  # login formasi xato bilan qayta ochiladi
+        self.assertEqual(javoblar[3], 429)
+
+    @override_settings(ADMIN_KIRISH_CHEKLOVI=(3, 900))
+    def test_api_auth_login_ham_cheklangan(self):
+        for _ in range(3):
+            self.client.post('/api-auth/login/', {'username': 'a', 'password': 'x'})
+        self.assertEqual(self.client.post('/api-auth/login/', {'username': 'a', 'password': 'x'}).status_code, 429)
+
+    @override_settings(ADMIN_KIRISH_CHEKLOVI=(3, 900))
+    def test_get_sorov_cheklanmaydi(self):
+        for _ in range(5):
+            self.assertEqual(self.client.get('/admin/login/').status_code, 200)
+
+
+class SorovHajmiTest(TestCase):
+    @override_settings(SOROV_HAJMI_MB=1)
+    def test_juda_katta_sorov_oqilmasdan_rad_etiladi(self):
+        javob = self.client.post('/api/v1/arizalar/', data=b'x', content_type='application/octet-stream',
+                                 CONTENT_LENGTH=str(2 * 1024 * 1024))
+        self.assertEqual(javob.status_code, 413)
+        self.assertEqual(javob.json()['code'], 'sorov_katta')
+
+
+class KattaRasmTest(TestCase):
+    """Fayl hajmi kichik, lekin piksellari juda ko'p rasm xotirani to'ldirib serverni to'xtatmasligi kerak."""
+
+    def png(self, eni, boyi):
+        import io
+
+        from PIL import Image
+
+        bufer = io.BytesIO()
+        Image.new('L', (eni, boyi), 255).save(bufer, 'PNG')
+        bufer.seek(0)
+        return bufer
+
+    @override_settings(RASM_MAX_PIKSEL=1_000_000)
+    def test_piksel_chegarasidan_katta_rasm_rad_etiladi(self):
+        from apps.core.exceptions import BiznesXatosi
+        from apps.core.rasmlar import saqlashga_tayyorla
+
+        with self.assertRaises(BiznesXatosi) as xato:
+            saqlashga_tayyorla(self.png(1001, 1000))
+        self.assertEqual(xato.exception.code, 'rasm_katta')
+        saqlashga_tayyorla(self.png(1000, 1000))  # chegarada — qabul qilinadi
+
+    def test_haqiqiy_hujum_rasmi_xotirani_toldirmaydi(self):
+        import resource
+
+        from apps.core.exceptions import BiznesXatosi
+        from apps.core.rasmlar import saqlashga_tayyorla
+
+        oldin = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        with self.assertRaises(BiznesXatosi):
+            saqlashga_tayyorla(self.png(12000, 12000))  # ~150 KB fayl, ochilsa ~1.3 GB
+        osish_mb = (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - oldin) / 1024
+        self.assertLess(osish_mb, 200)

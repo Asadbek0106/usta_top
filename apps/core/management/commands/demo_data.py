@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.arizalar.models import Ariza, ArizaTarixi, Sharh
+from apps.core.demo import MIJOZ_TELEFON_PREFIKSI, USTA_TELEFON_PREFIKSI
 from apps.ustalar.models import Ish, Kategoriya, Shahar, Usta, Xizmat
 from apps.ustalar.portfolio import ish_yaratish
 
@@ -96,7 +97,7 @@ class Command(BaseCommand):
         ustalar = []
         for i in range(1, 11):
             ism, familiya, tavsif = USTALAR[i - 1]
-            user = self.foydalanuvchi(f'+99890000{i:04d}', ism, familiya)
+            user = self.foydalanuvchi(f'{USTA_TELEFON_PREFIKSI}{i:04d}', ism, familiya)
             usta, _ = Usta.objects.get_or_create(
                 user=user,
                 defaults={
@@ -116,7 +117,7 @@ class Command(BaseCommand):
                 )
             ustalar.append(usta)
 
-        mijozlar = [self.foydalanuvchi(f'+99891000{i:04d}', MIJOZLAR[i - 1]) for i in range(1, 6)]
+        mijozlar = [self.foydalanuvchi(f'{MIJOZ_TELEFON_PREFIKSI}{i:04d}', MIJOZLAR[i - 1]) for i in range(1, 6)]
 
         if not Ariza.objects.exists():
             tasdiqlangan_ustalar = [u for u in ustalar if u.tasdiqlangan]

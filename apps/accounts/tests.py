@@ -458,3 +458,30 @@ class ParolTiklashTest(APITestCase):
     @override_settings(TELEGRAM_BOT_TOKEN='')
     def test_bot_sozlanmagan_bolsa_ishlamaydi(self, xabar_yubor):
         self.assertEqual(self.tikla('123456').status_code, 503)
+
+
+class TelegramChatTiklashMigratsiyaTest(APITestCase):
+    """0005: bildirishnomalardan oldin botda tasdiqlangan foydalanuvchilar Telegram'ga ulanadi."""
+
+    def test_eski_foydalanuvchilar_ulanadi(self):
+        import importlib
+
+        from django.apps import apps as global_apps
+
+        migratsiya = importlib.import_module('apps.accounts.migrations.0005_telegram_chat_tiklash')
+        eski = foydalanuvchi_yarat('+998901111111')
+        ulangan = foydalanuvchi_yarat('+998902222222')
+        ulangan.telegram_chat_id = 999
+        ulangan.save(update_fields=['telegram_chat_id'])
+        botsiz = foydalanuvchi_yarat('+998903333333')
+        TelefonTasdiq.objects.create(telefon=eski.telefon, kod='111111', chat_id=10)
+        TelefonTasdiq.objects.create(telefon=eski.telefon, kod='222222', chat_id=11, ishlatilgan=True)  # oxirgisi
+        TelefonTasdiq.objects.create(telefon=ulangan.telefon, kod='333333', chat_id=20)
+
+        migratsiya.chatlarni_ula(global_apps, None)
+
+        for user in (eski, ulangan, botsiz):
+            user.refresh_from_db()
+        self.assertEqual(eski.telegram_chat_id, 11)
+        self.assertEqual(ulangan.telegram_chat_id, 999)  # mavjud ulanish o'zgarmaydi
+        self.assertIsNone(botsiz.telegram_chat_id)

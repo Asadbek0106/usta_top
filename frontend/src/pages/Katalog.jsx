@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../auth/AuthContext'
+import Belgi from '../components/Belgi'
 import Reyting from '../components/Reyting'
 import Sahifalash from '../components/Sahifalash'
 import SevimliTugma from '../components/SevimliTugma'
 import TekshirilganBelgi from '../components/TekshirilganBelgi'
+import Varaq from '../components/Varaq'
 import { boshHarflar, somda, useMalumotnoma } from '../components/utils'
 import { XatoBlok } from '../components/Yuklanmoqda'
 import { useSarlavha } from '../hooks/useSarlavha'
@@ -55,7 +57,52 @@ export default function Katalog() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  // Qidiruvdan keyin natijalarga o'tkaziladi: telefonda katalog hero'dan ancha pastda
+  const natijalarRef = useRef(null)
+  const natijalargaOt = () => {
+    const sekin = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    requestAnimationFrame(() => natijalarRef.current?.scrollIntoView({ behavior: sekin ? 'smooth' : 'auto', block: 'start' }))
+  }
+  const [filtrVaraq, setFiltrVaraq] = useState(false)
+
   const filtrBor = FILTR_KALITLARI.some((k) => filtr[k])
+  // Qidiruv va shahar hero'da ko'rinib turadi — "Filtrlar" tugmasidagi son faqat yon paneldagilarni sanaydi
+  const panelFiltrlariSoni = ['narx_max', 'reyting_min', 'ishlar_bor'].filter((k) => filtr[k]).length
+  const tozalash = () => setParams(filtr.ordering ? { ordering: filtr.ordering } : {})
+
+  const filtrMaydonlari = (p) => (
+    <>
+      <div className="filtr">
+        <label htmlFor={`${p}narx_max`}>Narx</label>
+        <select id={`${p}narx_max`} value={filtr.narx_max ?? ''} onChange={(e) => ozgartir({ narx_max: e.target.value })}>
+          <option value="">Farqi yo'q</option>
+          {NARXLAR.map((n) => <option key={n} value={n}>{somda(n)} gacha</option>)}
+        </select>
+      </div>
+
+      <div className="filtr">
+        <label htmlFor={`${p}reyting_min`}>Reyting</label>
+        <select id={`${p}reyting_min`} value={filtr.reyting_min ?? ''} onChange={(e) => ozgartir({ reyting_min: e.target.value })}>
+          <option value="">Har qanday</option>
+          <option value="4.5">4.5 va yuqori</option>
+          <option value="4">4.0 va yuqori</option>
+        </select>
+      </div>
+
+      <div className="filtr filtr--keng">
+        <label htmlFor={`${p}saralash`}>Tartib</label>
+        <select id={`${p}saralash`} value={filtr.ordering ?? '-reyting'} onChange={(e) => ozgartir({ ordering: e.target.value })}>
+          {SARALASH.map((s) => <option key={s.qiymat} value={s.qiymat}>{s.nomi}</option>)}
+        </select>
+      </div>
+
+      <label className="belgilash filtr--keng">
+        <input type="checkbox" checked={filtr.ishlar_bor === 'true'}
+          onChange={(e) => ozgartir({ ishlar_bor: e.target.checked ? 'true' : '' })} />
+        <span>Faqat ish rasmlari borlar</span>
+      </label>
+    </>
+  )
   const tanlanganKategoriya = kategoriyalar.find((k) => k.slug === filtr.kategoriya)
 
   return (
@@ -70,7 +117,7 @@ export default function Katalog() {
             </p>
 
             <form role="search" className="hero__qidiruv"
-              onSubmit={(e) => { e.preventDefault(); ozgartir({ search: qidiruv.trim() }) }}>
+              onSubmit={(e) => { e.preventDefault(); ozgartir({ search: qidiruv.trim() }); natijalargaOt() }}>
               <label className="hero__maydon">
                 <span>Usta yoki ish</span>
                 <input id="qidiruv" type="search" value={qidiruv} onChange={(e) => setQidiruv(e.target.value)}
@@ -114,70 +161,77 @@ export default function Katalog() {
         <div className="reflektor" aria-hidden="true" />
       </section>
 
+
+      <section className="qadamlar" aria-labelledby="qadamlar-sarlavha">
+        <h2 id="qadamlar-sarlavha">Qanday ishlaydi</h2>
+        <ol className="qadamlar__royxat">
+          <li>
+            <h3>Ishni tasvirlang</h3>
+            <p>Ustani tanlab, ishni yozasiz va 5 tagacha rasm biriktirasiz.</p>
+          </li>
+          <li>
+            <h3>Narx oling</h3>
+            <p>Usta rasmlarga qarab narx aytadi. To'g'ri kelmasa, boshqasini so'raysiz.</p>
+          </li>
+          <li>
+            <h3>Rozi bo'ling</h3>
+            <p>Narxni tasdiqlaganingizdan keyin usta ishni boshlaydi, narx o'zgarmaydi.</p>
+          </li>
+          <li>
+            <h3>To'lang va baholang</h3>
+            <p>Ish bajarilgach ustaga naqd yoki karta orqali to'laysiz va baho qo'yasiz.</p>
+          </li>
+        </ol>
+      </section>
+
       <ul className="kafolatlar" aria-label="Nega Usta">
-        <li><strong>Har bir usta tekshiriladi.</strong> Profil admin tasdiqlagandan keyingina katalogda chiqadi.</li>
-        <li><strong>Narx oldindan kelishiladi.</strong> Usta rasmga qarab narx aytadi, rozi bo'lsangiz ish boshlanadi.</li>
-        <li><strong>Baholar haqiqiy.</strong> Sharhni faqat ishi bajarilgan mijoz qoldira oladi.</li>
-        <li><strong>Oldindan to'lov yo'q.</strong> Ish bajarilgach, ustaga naqd yoki karta orqali to'laysiz.</li>
+        <li><Belgi nomi="tasdiq" /><strong>Har bir usta tekshiriladi.</strong> Profil admin tasdiqlagandan keyingina katalogda chiqadi.</li>
+        <li><Belgi nomi="tasdiq" /><strong>Narx oldindan kelishiladi.</strong> Usta rasmga qarab narx aytadi, rozi bo'lsangiz ish boshlanadi.</li>
+        <li><Belgi nomi="tasdiq" /><strong>Baholar haqiqiy.</strong> Sharhni faqat ishi bajarilgan mijoz qoldira oladi.</li>
+        <li><Belgi nomi="tasdiq" /><strong>Oldindan to'lov yo'q.</strong> Ish bajarilgach, ustaga naqd yoki karta orqali to'laysiz.</li>
       </ul>
 
       <div className="katalog" id="katalog">
         <aside className="filtrlar" aria-label="Filtrlar">
           <h2 className="filtrlar__sarlavha">Saralash</h2>
-          <div className="filtr">
-            <label htmlFor="narx_max">Narx</label>
-            <select id="narx_max" value={filtr.narx_max ?? ''} onChange={(e) => ozgartir({ narx_max: e.target.value })}>
-              <option value="">Farqi yo'q</option>
-              {NARXLAR.map((n) => <option key={n} value={n}>{somda(n)} gacha</option>)}
-            </select>
-          </div>
-
-          <div className="filtr">
-            <label htmlFor="reyting_min">Reyting</label>
-            <select id="reyting_min" value={filtr.reyting_min ?? ''} onChange={(e) => ozgartir({ reyting_min: e.target.value })}>
-              <option value="">Har qanday</option>
-              <option value="4.5">4.5 va yuqori</option>
-              <option value="4">4.0 va yuqori</option>
-            </select>
-          </div>
-
-          <div className="filtr filtr--keng">
-            <label htmlFor="saralash">Tartib</label>
-            <select id="saralash" value={filtr.ordering ?? '-reyting'} onChange={(e) => ozgartir({ ordering: e.target.value })}>
-              {SARALASH.map((s) => <option key={s.qiymat} value={s.qiymat}>{s.nomi}</option>)}
-            </select>
-          </div>
-
-          <label className="belgilash filtr--keng">
-            <input type="checkbox" checked={filtr.ishlar_bor === 'true'}
-              onChange={(e) => ozgartir({ ishlar_bor: e.target.checked ? 'true' : '' })} />
-            <span>Faqat ish rasmlari borlar</span>
-          </label>
-
+          {filtrMaydonlari('')}
           {filtrBor && (
-            <button type="button" className="tugma tugma--matn filtrlar__tozalash"
-              onClick={() => setParams(filtr.ordering ? { ordering: filtr.ordering } : {})}>
+            <button type="button" className="tugma tugma--matn filtrlar__tozalash" onClick={tozalash}>
               Filtrlarni tozalash
             </button>
           )}
         </aside>
 
-        <section className="natijalar" aria-labelledby="natijalar-soni" aria-busy={yuklanmoqda}>
+        <section className="natijalar" ref={natijalarRef} aria-labelledby="natijalar-soni" aria-busy={yuklanmoqda}>
           <div className="natijalar__tepa">
             <h2 id="natijalar-soni" aria-live="polite">
               {natija ? `${natija.count} ta usta` : yuklanmoqda ? 'Qidirilmoqda…' : 'Ustalar'}
               {tanlanganKategoriya && natija && <span className="xira"> ({tanlanganKategoriya.nomi.toLowerCase()})</span>}
             </h2>
+            <button type="button" className="tugma tugma--chiziq filtr-tugma" onClick={() => setFiltrVaraq(true)}
+              aria-haspopup="dialog">
+              <Belgi nomi="filtr" olcham={18} />
+              Filtrlar{panelFiltrlariSoni > 0 && <span className="filtr-tugma__son">{panelFiltrlariSoni}</span>}
+            </button>
           </div>
+
+          <Varaq ochiq={filtrVaraq} yopish={() => setFiltrVaraq(false)} sarlavha="Filtrlar va tartib"
+            pastki={
+              <>
+                {filtrBor && <button type="button" className="tugma tugma--matn" onClick={tozalash}>Tozalash</button>}
+                <button type="button" className="tugma tugma--ikkinchi" onClick={() => setFiltrVaraq(false)}>
+                  {natija ? `${natija.count} ta ustani ko'rsatish` : "Natijalarni ko'rsatish"}
+                </button>
+              </>
+            }>
+            <div className="filtrlar filtrlar--varaq">{filtrMaydonlari('v-')}</div>
+          </Varaq>
 
           <XatoBlok xato={xato} qaytaUrinish={qaytaYukla} />
           {!natija && yuklanmoqda && <QatorSkeletlari />}
 
           {natija?.results.length === 0 && (
-            <div className="bosh">
-              <p>Bu shartlarga mos usta topilmadi.</p>
-              {filtrBor && <p>Narx yoki reyting chegarasini kengaytirib ko'ring.</p>}
-            </div>
+            <BoshNatija filtr={filtr} kategoriya={tanlanganKategoriya} tozalash={filtrBor ? tozalash : null} />
           )}
 
           {natija?.results.length > 0 && (
@@ -219,27 +273,6 @@ export default function Katalog() {
         </section>
       </div>
 
-      <section className="qadamlar" aria-labelledby="qadamlar-sarlavha">
-        <h2 id="qadamlar-sarlavha">Ariza qanday ishlaydi</h2>
-        <ol className="qadamlar__royxat">
-          <li>
-            <h3>Ishni tasvirlang</h3>
-            <p>Ustani tanlab, nima qilish kerakligini yozasiz va 5 tagacha rasm biriktirasiz.</p>
-          </li>
-          <li>
-            <h3>Narx taklifini oling</h3>
-            <p>Usta rasmlarni ko'rib, ish narxini aytadi. Narx to'g'ri kelmasa, boshqasini so'rashingiz mumkin.</p>
-          </li>
-          <li>
-            <h3>Rozi bo'ling</h3>
-            <p>Narxni tasdiqlaganingizdan keyingina usta ishni boshlaydi. Keyin narx o'zgarmaydi.</p>
-          </li>
-          <li>
-            <h3>To'lang va baho qo'ying</h3>
-            <p>Ish bajarilgach, ustaga naqd yoki karta orqali to'laysiz va 1 dan 5 gacha baho berasiz.</p>
-          </li>
-        </ol>
-      </section>
 
       {!user?.usta_mi && (
         <section className="usta-chaqiruv" aria-labelledby="usta-chaqiruv-sarlavha">
@@ -257,6 +290,29 @@ export default function Katalog() {
         </section>
       )}
     </>
+  )
+}
+
+// Bo'sh natija: nima uchun bo'sh ekanini aniq aytadi va bitta keyingi qadamni beradi
+function BoshNatija({ filtr, kategoriya, tozalash }) {
+  const shartlar = []
+  if (filtr.search) shartlar.push(`«${filtr.search}» so'zi`)
+  if (kategoriya) shartlar.push(kategoriya.nomi.toLowerCase())
+  if (filtr.narx_max) shartlar.push(`${somda(filtr.narx_max)} gacha narx`)
+  if (filtr.reyting_min) shartlar.push(`${filtr.reyting_min} dan yuqori reyting`)
+  if (filtr.ishlar_bor) shartlar.push('ish rasmlari borlar')
+  return (
+    <div className="bosh">
+      {shartlar.length > 0 ? (
+        <>
+          <p><strong>Mos usta topilmadi.</strong> Tanlangan shartlar: {shartlar.join(', ')}{filtr.shahar ? ', tanlangan shahar' : ''}.</p>
+          <p className="xira">Shartlardan birini olib tashlang yoki hammasini tozalab, barcha ustalarni ko'ring.</p>
+        </>
+      ) : (
+        <p>{filtr.shahar ? "Bu shaharda hozircha tasdiqlangan usta yo'q. Boshqa shaharni tanlab ko'ring." : "Hozircha tasdiqlangan usta yo'q."}</p>
+      )}
+      {tozalash && <button type="button" className="tugma tugma--ikkinchi" onClick={tozalash}>Filtrlarni tozalash</button>}
+    </div>
   )
 }
 

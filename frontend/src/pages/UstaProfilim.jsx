@@ -2,17 +2,17 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { api, formaXatolari } from '../api/client'
+import { TasdiqTugma } from '../components/ArizaQismlari'
 import Maydon, { UmumiyXato } from '../components/Maydon'
-import Portfoliom from '../components/Portfoliom'
 import Reyting from '../components/Reyting'
-import Statistika from '../components/Statistika'
 import { somda, useMalumotnoma } from '../components/utils'
 import Yuklanmoqda, { XatoBlok } from '../components/Yuklanmoqda'
 import { useSarlavha } from '../hooks/useSarlavha'
 import { useSorov } from '../hooks/useSorov'
 
+// Kabinet → "Profil va xizmatlar": mijozlar katalogda ko'radigan ma'lumotlar
 export default function UstaProfilim() {
-  useSarlavha('Usta profilim')
+  useSarlavha('Profil va xizmatlar — kabinet')
   const yangi = useLocation().state?.yangi
   const profil = useSorov('/ustalar/men/')
   // Ommaviy sahifa faqat tasdiqlangan ustalar uchun ochiladi — shu orqali holatni bilamiz.
@@ -27,7 +27,7 @@ export default function UstaProfilim() {
     <div className="profil">
       <header className="sahifa-tepa">
         <div>
-          <h1>Usta profilim</h1>
+          <h1>Profil va xizmatlar</h1>
           {katalogda === true && <p><Link to={`/ustalar/${profil.data.id}`}>Mijozlar ko'radigan sahifam</Link></p>}
         </div>
         <Reyting qiymat={profil.data.reyting} soni={profil.data.sharhlar_soni} />
@@ -39,15 +39,11 @@ export default function UstaProfilim() {
         </p>
       )}
 
-      <Statistika />
-
       <div className="profil__ustunlar">
         {/* key: profil qayta yuklansa forma ham yangi qiymatlar bilan boshlanadi */}
         <AsosiyForma key={profil.data.id} profil={profil.data} saqlandi={profil.ozgartir} />
         <Xizmatlarim />
       </div>
-
-      <Portfoliom xizmatlar={profil.data.xizmatlar} />
     </div>
   )
 }
@@ -151,13 +147,11 @@ function Xizmatlarim() {
     })
   }
 
-  const ochir = (x) => {
-    if (!window.confirm(`"${x.kategoriya.nomi}" xizmatini o'chirasizmi?`)) return
+  const ochir = (x) =>
     bajar(async () => {
       await api(`/xizmatlarim/${x.id}/`, { method: 'DELETE' })
       ozgartir((r) => r.filter((q) => q.id !== x.id))
     })
-  }
 
   if (xato) return <section className="profil__xizmatlar"><h2>Xizmatlarim</h2><XatoBlok xato={xato} qaytaUrinish={qaytaYukla} /></section>
   if (!xizmatlar) return <section className="profil__xizmatlar"><h2>Xizmatlarim</h2><Yuklanmoqda /></section>
@@ -207,10 +201,12 @@ function Xizmatlarim() {
                     onClick={() => setTahrir({ id: x.id, narx_dan: String(Math.round(Number(x.narx_dan))), tajriba: String(x.tajriba) })}>
                     Tahrirlash
                   </button>
-                  <button type="button" className="tugma tugma--matn tugma--matn-xavfli" disabled={band || yolgiz}
-                    title={yolgiz ? 'Kamida bitta xizmat qolishi kerak' : undefined} onClick={() => ochir(x)}>
-                    O'chirish
-                  </button>
+                  {yolgiz ? (
+                    <span className="xira jadval__izoh">Kamida bitta xizmat qoladi</span>
+                  ) : (
+                    <TasdiqTugma className="tugma tugma--matn tugma--matn-xavfli" matn="O'chirish"
+                      savol={`«${x.kategoriya.nomi}» o'chirilsinmi?`} tasdiq="Ha, o'chirish" band={band} bajar={() => ochir(x)} />
+                  )}
                 </td>
               </tr>
             )))}

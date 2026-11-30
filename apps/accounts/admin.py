@@ -24,14 +24,16 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     change_password_form = AdminPasswordChangeForm
 
     ordering = ('-date_joined',)
-    list_display = ('foydalanuvchi', 'rol', 'faol', 'date_joined')
-    list_filter = ('is_staff', 'is_superuser', 'is_active')
+    list_display = ('foydalanuvchi', 'rol', 'telegram', 'faol', 'date_joined')
+    list_filter = ('is_staff', 'is_superuser', 'is_active', ('telegram_chat_id', admin.EmptyFieldListFilter))
     list_filter_submit = True
     search_fields = ('telefon', 'first_name', 'last_name', 'email')
+    readonly_fields = ('telegram_holati',)
 
     fieldsets = (
         (None, {'fields': ('telefon', 'password')}),
         ("Shaxsiy ma'lumotlar", {'fields': ('first_name', 'last_name', 'email')}),
+        ("Telegram", {'fields': ('telegram_holati', 'bildirishnomalar')}),
         ("Ruxsatlar", {
             'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions'),
             'classes': ('collapse',),
@@ -65,6 +67,18 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     @display(description="Faol", boolean=True, ordering='is_active')
     def faol(self, obj):
         return obj.is_active
+
+    @display(description="Telegram", label={"Ulangan": 'success', "Ulanmagan": 'warning', "O'chirgan": 'info'})
+    def telegram(self, obj):
+        if not obj.telegram_chat_id:
+            return "Ulanmagan"
+        return "Ulangan" if obj.bildirishnomalar else "O'chirgan"
+
+    @display(description="Holat")
+    def telegram_holati(self, obj):
+        if not obj.telegram_chat_id:
+            return "Ulanmagan: ariza xabarlari bormaydi. Foydalanuvchi botga raqamini yuborsa ulanadi."
+        return "Ulangan"
 
 
 @admin.register(TelefonTasdiq)

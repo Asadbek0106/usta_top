@@ -38,3 +38,4 @@ TELEGRAM_BOT_USERNAME = ''
 TELEFON_TASDIQLASH = False
 BILDIRISHNOMA_FONDA = False  # testlarda xabar darhol (bir oqimda) yuboriladi
 FRONTEND_URL = ''
+KLIENT_IP_SARLAVHALARI = []  # .env'dagi qiymatga bog'liq bo'lmasin

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import TekshirilganBelgi from './TekshirilganBelgi'
 import { sana, somda } from './utils'
+import Belgi from './Belgi'
 
 // Usta sahifasidagi "Bajargan ishlari": kartochkalar to'ri va bosilganda to'liq ekranli ko'rish.
 export default function IshGalereyasi({ ishlar }) {
@@ -87,9 +88,9 @@ function IshKorish({ ish, boshi, yopish }) {
           {soni > 1 && (
             <>
               <button type="button" className="ish-korish__strelka ish-korish__strelka--chap"
-                onClick={oldingi} aria-label="Oldingi rasm">‹</button>
+                onClick={oldingi} aria-label="Oldingi rasm"><Belgi nomi="chap" olcham={28} /></button>
               <button type="button" className="ish-korish__strelka ish-korish__strelka--ong"
-                onClick={keyingi} aria-label="Keyingi rasm">›</button>
+                onClick={keyingi} aria-label="Keyingi rasm"><Belgi nomi="ong" olcham={28} /></button>
               <figcaption className="ish-korish__hisob" aria-live="polite">{i + 1} / {soni}</figcaption>
             </>
           )}
@@ -97,7 +98,7 @@ function IshKorish({ ish, boshi, yopish }) {
 
         <div className="ish-korish__malumot">
           <button type="button" className="ish-korish__yopish" onClick={() => dialogRef.current.close()}
-            aria-label="Yopish">×</button>
+            aria-label="Yopish"><Belgi nomi="yopish" /></button>
           <h2 id="ish-korish-sarlavha">{ish.sarlavha}</h2>
           {ish.tasdiqlangan && (
             <p className="ish-karta__tasdiq"><TekshirilganBelgi /> Platforma orqali bajarilgan ish</p>

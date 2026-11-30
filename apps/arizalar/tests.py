@@ -621,6 +621,17 @@ class BildirishnomaTest(BaseAPITestCase):
         self.mijoz.refresh_from_db()
         self.assertIsNone(self.mijoz.telegram_chat_id)
 
+    def test_tugma_ustani_kabinetdagi_arizaga_mijozni_arizalarimga_olib_boradi(self, xabar_yubor):
+        ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik)
+        with self.settings(FRONTEND_URL='https://usta.example'), self.captureOnCommitCallbacks(execute=True):
+            services.narx_taklif_qilish(ariza, narx=Decimal(1000), kim=self.usta.user)  # mijozga
+            services.bekor_qilish(ariza, kim=self.mijoz)  # ustaga
+        havolalar = [c.args[2]['inline_keyboard'][0][0]['url'] for c in xabar_yubor.call_args_list]
+        self.assertEqual(havolalar, [
+            'https://usta.example/arizalarim',
+            f'https://usta.example/kabinet/arizalar?ariza={ariza.pk}',
+        ])
+
     def test_html_belgilar_xavfsiz(self, xabar_yubor):
         self.mijoz.first_name = '<b>Ali</b>'
         self.mijoz.save(update_fields=['first_name'])
@@ -628,3 +639,75 @@ class BildirishnomaTest(BaseAPITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             services.bekor_qilish(ariza, kim=self.mijoz)
         self.assertIn('&lt;b&gt;Ali&lt;/b&gt;', xabar_yubor.call_args.args[1])
+
+
+class AloqaVaEslatmaTest(BaseAPITestCase):
+    """Telefon raqamlar narx kelishilgandan keyin ochiladi; ichki eslatmani faqat usta ko'radi."""
+
+    def setUp(self):
+        super().setUp()
+        self.ariza = ariza_yarat(mijoz=self.mijoz, usta=self.usta, kategoriya=self.santexnik)
+        self.url = f'{ARIZALAR}{self.ariza.pk}/'
+
+    def ol(self, kim):
+        self.kirish(kim)
+        return self.client.get(self.url).data
+
+    def test_narx_kelishilmaguncha_telefonlar_yopiq(self):
+        for kim in (self.mijoz, self.usta.user):
+            data = self.ol(kim)
+            self.assertIsNone(data['usta']['telefon'])
+            self.assertIsNone(data['mijoz']['telefon'])
+            self.assertFalse(data['aloqa_ochiq'])
+        self.assertEqual(self.ol(self.usta.user)['mijoz']['ism'], self.mijoz.first_name or 'Mijoz')
+
+        services.narx_taklif_qilish(self.ariza, narx=Decimal(100000), kim=self.usta.user)
+        self.assertIsNone(self.ol(self.mijoz)['usta']['telefon'])  # narx aytildi, lekin hali kelishilmadi
+
+    def test_narx_kelishilgach_ikkala_tomonga_ochiladi(self):
+        services.narx_taklif_qilish(self.ariza, narx=Decimal(100000), kim=self.usta.user)
+        services.narxga_rozilik(self.ariza, kim=self.mijoz)
+        self.assertEqual(self.ol(self.mijoz)['usta']['telefon'], self.usta.user.telefon)
+        data = self.ol(self.usta.user)
+        self.assertEqual(data['mijoz']['telefon'], self.mijoz.telefon)
+        self.assertTrue(data['aloqa_ochiq'])
+
+    def test_kelishilmasdan_bekor_qilinsa_yopiq_qoladi(self):
+        services.bekor_qilish(self.ariza, kim=self.mijoz)
+        self.assertIsNone(self.ol(self.usta.user)['mijoz']['telefon'])
+
+    def test_rolim(self):
+        self.assertEqual(self.ol(self.mijoz)['rolim'], 'mijoz')
+        self.assertEqual(self.ol(self.usta.user)['rolim'], 'usta')
+
+    def test_usta_eslatma_yozadi_mijoz_kormaydi(self):
+        self.kirish(self.usta.user)
+        javob = self.client.post(f'{self.url}eslatma/', {'matn': 'Material olib borish'}, format='json')
+        self.assertEqual(javob.status_code, 200, javob.data)
+        self.assertEqual(javob.data['usta_eslatmasi'], 'Material olib borish')
+        self.assertIsNotNone(javob.data['eslatma_yangilangan'])
+
+        mijoz_kozi = self.ol(self.mijoz)
+        self.assertIsNone(mijoz_kozi['usta_eslatmasi'])
+        self.assertIsNone(mijoz_kozi['eslatma_yangilangan'])
+        # Eslatma ariza tarixiga tushmaydi (mijoz tarixni ko'radi)
+        self.assertNotIn('Material', str(mijoz_kozi['tarix']))
+
+    def test_mijoz_eslatma_yoza_olmaydi(self):
+        self.kirish(self.mijoz)
+        self.assertEqual(self.client.post(f'{self.url}eslatma/', {'matn': 'x'}, format='json').status_code, 403)
+
+    def test_begona_usta_eslatma_yoza_olmaydi(self):
+        self.kirish(self.begona_usta.user)
+        self.assertEqual(self.client.post(f'{self.url}eslatma/', {'matn': 'x'}, format='json').status_code, 404)
+
+    def test_bosh_matn_eslatmani_ochiradi(self):
+        self.kirish(self.usta.user)
+        self.client.post(f'{self.url}eslatma/', {'matn': 'x'}, format='json')
+        javob = self.client.post(f'{self.url}eslatma/', {'matn': ''}, format='json')
+        self.assertEqual(javob.data['usta_eslatmasi'], '')
+        self.assertIsNone(javob.data['eslatma_yangilangan'])
+
+    def test_eslatma_uzunligi_cheklangan(self):
+        self.kirish(self.usta.user)
+        self.assertEqual(self.client.post(f'{self.url}eslatma/', {'matn': 'x' * 2001}, format='json').status_code, 400)

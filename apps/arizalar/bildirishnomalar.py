@@ -26,12 +26,19 @@ def _som(qiymat):
     return f"{int(qiymat):,} so'm".replace(',', ' ')
 
 
-def _ariza_tugmasi():
-    """Arizalar sahifasiga olib boradigan tugma. Telegram faqat https havolani qabul qiladi."""
+def _ariza_tugmasi(user=None, ariza=None):
+    """Arizani ochadigan tugma. Telegram faqat https havolani qabul qiladi.
+
+    Ustaga — kabinetdagi aynan shu ariza varag'i, mijozga — "Arizalarim" sahifasi.
+    """
     manzil = settings.FRONTEND_URL.rstrip('/')
     if not manzil.startswith('https://'):
         return None
-    return {'inline_keyboard': [[{'text': 'Arizani ochish', 'url': f'{manzil}/arizalarim'}]]}
+    if ariza is not None and user is not None and user.pk == ariza.usta.user_id:
+        yol = f'/kabinet/arizalar?ariza={ariza.pk}'
+    else:
+        yol = '/arizalarim'
+    return {'inline_keyboard': [[{'text': 'Arizani ochish', 'url': f'{manzil}{yol}'}]]}
 
 
 def _yubor_va_tekshir(user_id, chat_id, matn, klaviatura):
@@ -42,11 +49,16 @@ def _yubor_va_tekshir(user_id, chat_id, matn, klaviatura):
         logger.info("Foydalanuvchi %s botni bloklagan: Telegram uzildi", user_id)
 
 
-def yubor(user, matn):
+def yubor(user, matn, ariza=None):
     """Bitta foydalanuvchiga xabar. Telegram ulanmagan yoki o'chirilgan bo'lsa, hech narsa qilinmaydi."""
-    if not (settings.TELEGRAM_BOT_TOKEN and user.telegram_chat_id and user.bildirishnomalar):
+    if not settings.TELEGRAM_BOT_TOKEN:
         return
-    argumentlar = (user.pk, user.telegram_chat_id, matn, _ariza_tugmasi())
+    if not user.telegram_chat_id or not user.bildirishnomalar:
+        # Render loglarida "nega xabar bormadi?" degan savolga javob shu qatorda bo'ladi
+        sabab = 'Telegram ulanmagan' if not user.telegram_chat_id else "bildirishnomalarni o'chirgan"
+        logger.info("Bildirishnoma yuborilmadi: foydalanuvchi %s — %s", user.pk, sabab)
+        return
+    argumentlar = (user.pk, user.telegram_chat_id, matn, _ariza_tugmasi(user, ariza))
 
     def ishga_tushir():
         if settings.BILDIRISHNOMA_FONDA:
@@ -70,7 +82,7 @@ def _ism(user):
 
 def yangi_ariza(ariza):
     rasm = f"\n{ariza.rasmlar.count()} ta rasm biriktirilgan." if ariza.rasmlar.exists() else ''
-    yubor(ariza.usta.user, (
+    yubor(ariza.usta.user, ariza=ariza, matn=(
         f"🆕 <b>Yangi ariza</b> — {_ism(ariza.mijoz)}\n\n{_sarlavha(ariza)}\n"
         f"Manzil: {html.escape(ariza.manzil)}{rasm}\n\n"
         "Ishni ko'rib, narx taklif qiling."
@@ -79,14 +91,14 @@ def yangi_ariza(ariza):
 
 def narx_taklif(ariza):
     izoh = f"\n<i>{html.escape(ariza.taklif_izoh)}</i>" if ariza.taklif_izoh else ''
-    yubor(ariza.mijoz, (
+    yubor(ariza.mijoz, ariza=ariza, matn=(
         f"💬 <b>{_ism(ariza.usta.user)} narx aytdi: {_som(ariza.taklif_narx)}</b>{izoh}\n\n{_sarlavha(ariza)}\n\n"
         "Rozi bo'lsangiz, saytda tasdiqlang: shundan keyin usta ishni boshlaydi."
     ))
 
 
 def narx_qabul(ariza):
-    yubor(ariza.usta.user, (
+    yubor(ariza.usta.user, ariza=ariza, matn=(
         f"✅ <b>{_ism(ariza.mijoz)} narxga rozi bo'ldi: {_som(ariza.kelishilgan_narx)}</b>\n\n{_sarlavha(ariza)}\n"
         f"Manzil: {html.escape(ariza.manzil)}\n\nIshni bajargach, saytda \"Bajarildi\" deb belgilang."
     ))
@@ -94,14 +106,14 @@ def narx_qabul(ariza):
 
 def narx_rad(ariza, sabab=''):
     sabab_qatori = f"\nSabab: <i>{html.escape(sabab)}</i>" if sabab else ''
-    yubor(ariza.usta.user, (
+    yubor(ariza.usta.user, ariza=ariza, matn=(
         f"↩️ <b>{_ism(ariza.mijoz)} narxga rozi bo'lmadi</b>{sabab_qatori}\n\n{_sarlavha(ariza)}\n\n"
         "Boshqa narx taklif qilishingiz mumkin."
     ))
 
 
 def bajarildi(ariza):
-    yubor(ariza.mijoz, (
+    yubor(ariza.mijoz, ariza=ariza, matn=(
         f"🏁 <b>{_ism(ariza.usta.user)} ishni bajarilgan deb belgiladi</b>\n\n{_sarlavha(ariza)}\n"
         f"Kelishilgan narx: {_som(ariza.kelishilgan_narx)}\n\n"
         "Ustaga baho qo'ying: bu boshqa mijozlarga usta tanlashda yordam beradi."
@@ -114,13 +126,13 @@ def bekor(ariza, kim):
         qabul_qiluvchi, kim_matni = ariza.usta.user, f"Mijoz {_ism(ariza.mijoz)}"
     else:
         qabul_qiluvchi, kim_matni = ariza.mijoz, f"Usta {_ism(ariza.usta.user)}"
-    yubor(qabul_qiluvchi, f"❌ <b>{kim_matni} arizani bekor qildi</b>\n\n{_sarlavha(ariza)}")
+    yubor(qabul_qiluvchi, ariza=ariza, matn=f"❌ <b>{kim_matni} arizani bekor qildi</b>\n\n{_sarlavha(ariza)}")
 
 
 def yangi_sharh(sharh):
     ariza = sharh.ariza
     matn = f"\n<i>{html.escape(sharh.matn[:300])}</i>" if sharh.matn else ''
-    yubor(ariza.usta.user, (
+    yubor(ariza.usta.user, ariza=ariza, matn=(
         f"⭐ <b>{_ism(ariza.mijoz)} sizga {sharh.baho} baho qo'ydi</b>{matn}\n\n{_sarlavha(ariza)}\n\n"
         "Sharhga saytda ochiq javob yozishingiz mumkin."
     ))
