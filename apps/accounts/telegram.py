@@ -90,6 +90,28 @@ def yangi_kod():
     return f'{secrets.randbelow(10**6):06d}'
 
 
+# Foydalanuvchi "/" ni bosganda Telegram ko'rsatadigan buyruqlar menyusi (setMyCommands)
+BUYRUQLAR = [
+    ('start', 'Botni ishga tushirish'),
+    ('kod', "Ro'yxatdan o'tish yoki parolni tiklash uchun kod olish"),
+    ('yordam', 'Bot nima qila oladi'),
+]
+AI_BUYRUQLARI = [('reset', 'Suhbatni yangidan boshlash (AI yordamchi)')]
+
+
+def buyruqlar_royxati():
+    from apps.yordamchi.services import ai_yoqilgan
+
+    return BUYRUQLAR + (AI_BUYRUQLARI if ai_yoqilgan() else [])
+
+
+def buyruqlar_menyusini_ornat():
+    """Buyruqlar menyusini Telegram'ga yuboradi. Server ishga tushganda va polling'da chaqiriladi."""
+    buyruqlar = [{'command': nom, 'description': tavsif} for nom, tavsif in buyruqlar_royxati()]
+    javob = bot_api('setMyCommands', commands=buyruqlar)
+    return bool(javob and javob.get('ok'))
+
+
 def salomlashuv_matni():
     # Import shu yerda: yordamchi ilovasi accounts'ga bog'liq, aylanma import bo'lmasin
     from apps.yordamchi.services import ai_yoqilgan
@@ -104,21 +126,70 @@ def salomlashuv_matni():
             "• Kerakli ustani topishga yordam beradi: shunchaki yozing, masalan "
             "<i>«Toshkentda santexnik kerak»</i>.\n"
         )
-    return matn + "\nKod olish uchun pastdagi <b>📱 Raqamni yuborish</b> tugmasini bosing."
+    return matn + (
+        "\nKod olish uchun pastdagi <b>📱 Raqamni yuborish</b> tugmasini bosing.\n"
+        "Barcha imkoniyatlar: /yordam"
+    )
+
+
+def yordam_matni():
+    from apps.yordamchi.prompt import sahifa
+    from apps.yordamchi.services import ai_yoqilgan
+
+    qatorlar = ['<b>Bot nima qila oladi</b>', '']
+    if ai_yoqilgan():
+        qatorlar += [
+            "🔎 <b>Usta topish</b> — shunchaki yozing: <i>«Toshkentda santexnik kerak»</i>, "
+            "<i>«arzon elektrik»</i>. Platforma bo'yicha savollarga ham javob beraman.",
+            '',
+        ]
+    qatorlar += [
+        "🔑 /kod — ro'yxatdan o'tish yoki parolni tiklash uchun kod olish",
+        "🔔 Bildirishnomalar — yangi ariza, narx taklifi, ish bajarildi (raqamingiz saytda bo'lsa, "
+        "/kod orqali ulanadi)",
+    ]
+    if ai_yoqilgan():
+        qatorlar.append("🔄 /reset — suhbatni yangidan boshlash")
+    qatorlar += [
+        '',
+        '<b>Saytda</b>',
+        f"• Ro'yxatdan o'tish: {escape(sahifa('royxat'))}",
+        f"• Parolni tiklash: {escape(sahifa('parol'))}",
+        f"• Usta bo'lish: {escape(sahifa('usta_bolish'))}",
+        f"• Arizalarim: {escape(sahifa('arizalar'))}",
+    ]
+    return '\n'.join(qatorlar)
+
+
+KOD_MATNI = (
+    "Kod olish uchun pastdagi <b>📱 Raqamni yuborish</b> tugmasini bosing.\n\n"
+    "Raqamingiz saytda ro'yxatdan o'tgan bo'lsa — parolni tiklash kodi keladi, "
+    "aks holda — ro'yxatdan o'tish kodi."
+)
 
 
 def _matnli_xabar(chat_id, matn):
     """Kontakt bo'lmagan xabar: buyruqlar, AI yordamchi yoki salomlashuv."""
     from apps.yordamchi.services import ai_yoqilgan, javob_yubor, tarixni_tozala
 
-    buyruq = matn.strip().split('@')[0].split(' ')[0].lower() if matn.startswith('/') else ''
-    if buyruq == '/reset' and ai_yoqilgan():
+    matn = matn.strip()
+    buyruq = matn.split()[0].split('@')[0].lower() if matn.startswith('/') else ''
+    ai = ai_yoqilgan()
+
+    if buyruq == '/start' or (not matn):
+        # Rasm, stiker va h.k. ham shu yerga tushadi
+        xabar_yubor(chat_id, salomlashuv_matni(), KONTAKT_KLAVIATURASI)
+    elif buyruq == '/kod':
+        xabar_yubor(chat_id, KOD_MATNI, KONTAKT_KLAVIATURASI)
+    elif buyruq == '/reset' and ai:
         tarixni_tozala(chat_id)
         xabar_yubor(chat_id, "Suhbat tarixi tozalandi. Qanday usta kerak?")
-    elif matn.strip() and not buyruq and ai_yoqilgan():
+    elif buyruq:
+        # /yordam, /help va noma'lum buyruqlar
+        xabar_yubor(chat_id, yordam_matni())
+    elif ai:
         javob_yubor(chat_id, matn)
     else:
-        # /start, boshqa buyruqlar, rasm/stiker yoki AI o'chiq bo'lsa — avvalgidek salomlashuv
         xabar_yubor(chat_id, salomlashuv_matni(), KONTAKT_KLAVIATURASI)
 
 

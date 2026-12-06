@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apps.accounts.telegram import WEBHOOK_YOLI, bot_api, webhook_maxfiy_kalit
+from apps.accounts.telegram import WEBHOOK_YOLI, bot_api, buyruqlar_menyusini_ornat, webhook_maxfiy_kalit
 
 
 class Command(BaseCommand):
@@ -28,6 +28,8 @@ class Command(BaseCommand):
         )
         if javob and javob.get('ok'):
             self.stdout.write(self.style.SUCCESS(f'set_telegram_webhook: {url}'))
+            if not buyruqlar_menyusini_ornat():
+                self.stderr.write("set_telegram_webhook: buyruqlar menyusi o'rnatilmadi")
         else:
             # Server baribir ishga tushishi kerak: bot ishlamasa ham sayt ishlayveradi
             tavsif = (javob or {}).get('description', "Telegram'ga ulanib bo'lmadi")

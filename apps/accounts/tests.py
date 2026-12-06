@@ -368,7 +368,7 @@ class TelegramPollingTest(TestCase):
         }
 
         def soxta_api(metod, kutish=10, **parametrlar):
-            if metod == 'sendMessage':
+            if metod in ('sendMessage', 'setMyCommands'):
                 return {'ok': True}
             if not javoblar[metod]:
                 raise KeyboardInterrupt  # ikkinchi getUpdates'da Ctrl+C bosilgandek to'xtaymiz

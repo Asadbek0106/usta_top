@@ -4,7 +4,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.accounts.telegram import bot_api, update_ni_qayta_ishla
+from apps.accounts.telegram import bot_api, buyruqlar_menyusini_ornat, update_ni_qayta_ishla
 
 # Telegram yangi xabar bo'lmasa javobni shuncha soniya ushlab turadi (long polling)
 POLLING_VAQTI = 25
@@ -45,6 +45,7 @@ class Command(BaseCommand):
             bot_api('deleteWebhook')
             self.stdout.write(self.style.WARNING(f"Webhook o'chirildi: {webhook}"))
 
+        buyruqlar_menyusini_ornat()
         self.stdout.write(self.style.SUCCESS("Bot ishga tushdi. To'xtatish uchun Ctrl+C."))
         offset = None
         try:

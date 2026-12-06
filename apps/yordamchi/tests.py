@@ -1,14 +1,16 @@
 """AI yordamchi testlari. Claude API hech qachon chaqirilmaydi — javoblar mock qilinadi."""
 import json
 from decimal import Decimal
+from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import anthropic
 import httpx2
+from django.core.management import call_command
 from django.test import override_settings
 
-from apps.accounts.telegram import WEBHOOK_YOLI, webhook_maxfiy_kalit
+from apps.accounts.telegram import WEBHOOK_YOLI, buyruqlar_menyusini_ornat, webhook_maxfiy_kalit, yordam_matni
 from apps.arizalar.models import Ariza, Sharh
 from apps.core.testing import BaseAPITestCase, ariza_yarat, usta_yarat
 from apps.ustalar.models import Xizmat
@@ -217,6 +219,54 @@ class YordamchiTest(BaseAPITestCase):
         self.assertFalse(SuhbatXabari.objects.filter(chat_id=CHAT).exists())
         self.assertIn('tozalandi', self.yuborilgan(xabar_yubor))
 
+    def test_prompt_platforma_yollarini_havolalar_bilan_biladi(self, xabar_yubor, bot_api):
+        self.create.return_value = matn_javob('...')
+        self.webhook('parolni unutdim')
+        prompt = self.create.call_args.kwargs['system']
+        for havola in ('parol-tiklash', 'royxatdan-otish', 'usta-bolish', 'arizalarim'):
+            self.assertIn(f'https://usta.test/{havola}', prompt)
+        self.assertIn('/kod', prompt)
+        self.assertIn('Admin tekshirgandan keyin', prompt)
+
+    @override_settings(FRONTEND_URL='')
+    def test_sayt_manzili_bolmasa_sahifa_nomi_aytiladi(self, xabar_yubor, bot_api):
+        self.create.return_value = matn_javob('...')
+        self.webhook('usta bolmoqchiman')
+        self.assertIn("saytdagi «Usta bo'lish» sahifasi", self.create.call_args.kwargs['system'])
+
+    # --- buyruqlar ---
+
+    def test_yordam_buyrugi_imkoniyatlar_royxatini_beradi(self, xabar_yubor, bot_api):
+        for buyruq in ('/yordam', '/help', '/nomalum'):
+            self.webhook(buyruq)
+            matn = self.yuborilgan(xabar_yubor)
+            self.assertIn('Bot nima qila oladi', matn)
+            self.assertIn('Usta topish', matn)
+            self.assertIn('/kod', matn)
+            self.assertIn('/reset', matn)
+            self.assertIn('https://usta.test/usta-bolish', matn)
+        self.create.assert_not_called()
+
+    def test_kod_buyrugi_kontakt_tugmasini_beradi(self, xabar_yubor, bot_api):
+        self.webhook('/kod')
+        self.create.assert_not_called()
+        self.assertTrue(xabar_yubor.call_args.args[2]['keyboard'][0][0]['request_contact'])
+
+    def test_buyruqlar_menyusi_ai_yoqilganda_reset_bilan(self, xabar_yubor, bot_api):
+        bot_api.return_value = {'ok': True}
+        self.assertTrue(buyruqlar_menyusini_ornat())
+        metod, = bot_api.call_args.args
+        self.assertEqual(metod, 'setMyCommands')
+        nomlar = [b['command'] for b in bot_api.call_args.kwargs['commands']]
+        self.assertEqual(nomlar, ['start', 'kod', 'yordam', 'reset'])
+
+    @override_settings(RENDER_EXTERNAL_HOSTNAME='usta-api.test')
+    def test_server_ishga_tushganda_menyu_ham_ornatiladi(self, xabar_yubor, bot_api):
+        bot_api.return_value = {'ok': True}
+        call_command('set_telegram_webhook', stdout=StringIO())
+        metodlar = [c.args[0] for c in bot_api.call_args_list]
+        self.assertEqual(metodlar, ['setWebhook', 'setMyCommands'])
+
     # --- bot avvalgi funksiyalari ---
 
     def test_start_salomlashuv_va_kontakt_tugmasi_saqlanadi(self, xabar_yubor, bot_api):
@@ -230,6 +280,14 @@ class YordamchiTest(BaseAPITestCase):
 @override_settings(ANTHROPIC_API_KEY='', TELEGRAM_BOT_TOKEN='test-token')
 @patch('apps.accounts.telegram.xabar_yubor')
 class AiOchiqEmasTest(BaseAPITestCase):
+    def test_ai_ochiq_bolsa_menyu_va_yordamda_ai_yoq(self, xabar_yubor):
+        with patch('apps.accounts.telegram.bot_api', return_value={'ok': True}) as bot_api:
+            buyruqlar_menyusini_ornat()
+        nomlar = [b['command'] for b in bot_api.call_args.kwargs['commands']]
+        self.assertEqual(nomlar, ['start', 'kod', 'yordam'])
+        self.assertNotIn('Usta topish', yordam_matni())
+        self.assertNotIn('/reset', yordam_matni())
+
     def test_kalit_bolmasa_bot_avvalgidek_ishlaydi(self, xabar_yubor):
         update = {'update_id': 1, 'message': {'chat': {'id': CHAT}, 'from': {'id': CHAT}, 'text': 'santexnik kerak'}}
         with patch.object(services, 'mijoz') as mijoz:

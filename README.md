@@ -100,6 +100,17 @@ Bot:   Toshkentda 3 ta santexnik topildi:
   mijozga adminga murojaat qilish taklif qilinadi.
 - Javob fonda tayyorlanadi: webhook Telegram'ga darhol javob qaytaradi.
 - `ANTHROPIC_API_KEY` berilmasa yordamchi o'chiq, bot avvalgidek ishlaydi.
+- Platforma bo'yicha savollarga (parolni tiklash, ro'yxatdan o'tish, usta bo'lish, arizalar) qadam-baqadam
+  javob beradi va saytdagi sahifa havolasini ko'rsatadi.
+
+Bot buyruqlari ("/" bosilganda menyuda chiqadi, server ishga tushganda `setMyCommands` bilan o'rnatiladi):
+
+| Buyruq | Nima qiladi |
+|---|---|
+| `/start` | Salomlashuv va 📱 Raqamni yuborish tugmasi |
+| `/kod` | Ro'yxatdan o'tish yoki parolni tiklash kodi |
+| `/yordam` | Bot imkoniyatlari va saytdagi sahifalar havolalari |
+| `/reset` | AI suhbat tarixini tozalash (faqat AI yoqilganda) |
 
 ### Admin uchun
 
