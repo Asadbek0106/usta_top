@@ -10,6 +10,7 @@ import secrets
 import urllib.error
 import urllib.request
 from datetime import timedelta
+from html import escape
 
 from django.conf import settings
 from django.utils import timezone
@@ -89,6 +90,38 @@ def yangi_kod():
     return f'{secrets.randbelow(10**6):06d}'
 
 
+def salomlashuv_matni():
+    # Import shu yerda: yordamchi ilovasi accounts'ga bog'liq, aylanma import bo'lmasin
+    from apps.yordamchi.services import ai_yoqilgan
+
+    matn = (
+        f"Assalomu alaykum! Bu <b>{escape(settings.BOT_NOMI)}</b> sayti boti.\n\n"
+        "• Ro'yxatdan o'tish yoki parolni tiklash uchun kod beradi.\n"
+        "• Arizalaringiz bo'yicha xabar yuboradi: yangi ariza, narx taklifi, ish bajarildi.\n"
+    )
+    if ai_yoqilgan():
+        matn += (
+            "• Kerakli ustani topishga yordam beradi: shunchaki yozing, masalan "
+            "<i>«Toshkentda santexnik kerak»</i>.\n"
+        )
+    return matn + "\nKod olish uchun pastdagi <b>📱 Raqamni yuborish</b> tugmasini bosing."
+
+
+def _matnli_xabar(chat_id, matn):
+    """Kontakt bo'lmagan xabar: buyruqlar, AI yordamchi yoki salomlashuv."""
+    from apps.yordamchi.services import ai_yoqilgan, javob_yubor, tarixni_tozala
+
+    buyruq = matn.strip().split('@')[0].split(' ')[0].lower() if matn.startswith('/') else ''
+    if buyruq == '/reset' and ai_yoqilgan():
+        tarixni_tozala(chat_id)
+        xabar_yubor(chat_id, "Suhbat tarixi tozalandi. Qanday usta kerak?")
+    elif matn.strip() and not buyruq and ai_yoqilgan():
+        javob_yubor(chat_id, matn)
+    else:
+        # /start, boshqa buyruqlar, rasm/stiker yoki AI o'chiq bo'lsa — avvalgidek salomlashuv
+        xabar_yubor(chat_id, salomlashuv_matni(), KONTAKT_KLAVIATURASI)
+
+
 def update_ni_qayta_ishla(update):
     """Telegram yuborgan bitta update'ga javob beradi."""
     xabar = update.get('message')
@@ -98,14 +131,7 @@ def update_ni_qayta_ishla(update):
     kontakt = xabar.get('contact')
 
     if not kontakt:
-        xabar_yubor(
-            chat_id,
-            "Assalomu alaykum! Bu <b>Usta</b> sayti boti.\n\n"
-            "• Ro'yxatdan o'tish yoki parolni tiklash uchun kod beradi.\n"
-            "• Arizalaringiz bo'yicha xabar yuboradi: yangi ariza, narx taklifi, ish bajarildi.\n\n"
-            "Pastdagi <b>📱 Raqamni yuborish</b> tugmasini bosing.",
-            KONTAKT_KLAVIATURASI,
-        )
+        _matnli_xabar(chat_id, xabar.get('text') or '')
         return
 
     # Boshqa odamning kontaktini ulashib, uning raqamiga kod olib bo'lmaydi

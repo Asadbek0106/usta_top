@@ -38,4 +38,7 @@ TELEGRAM_BOT_USERNAME = ''
 TELEFON_TASDIQLASH = False
 BILDIRISHNOMA_FONDA = False  # testlarda xabar darhol (bir oqimda) yuboriladi
 FRONTEND_URL = ''
+ANTHROPIC_API_KEY = ''  # AI testlari Claude'ni mock qiladi va kalitni o'zi beradi
+ADMIN_TELEGRAM = ''
+BOT_NOMI = 'Usta'
 KLIENT_IP_SARLAVHALARI = []  # .env'dagi qiymatga bog'liq bo'lmasin

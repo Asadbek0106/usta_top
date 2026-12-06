@@ -39,6 +39,7 @@ LOCAL_APPS = [
     'apps.accounts',
     'apps.ustalar',
     'apps.arizalar',
+    'apps.yordamchi',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -191,6 +192,19 @@ TASDIQ_KOD_URINISHLAR = 5
 FRONTEND_URL = env('FRONTEND_URL', default='')
 # Xabar fonda (alohida oqimda) yuboriladi: Telegram sekin javob bersa ham sayt kutib qolmaydi
 BILDIRISHNOMA_FONDA = True
+# Bot va saytning ko'rinadigan nomi, muammo bo'lsa yo'naltiriladigan admin (@siz, masalan usta_admin)
+BOT_NOMI = env('BOT_NOMI', default='Usta')
+ADMIN_TELEGRAM = env('ADMIN_TELEGRAM', default='').lstrip('@')
+
+# --- AI yordamchi (botga yozilgan oddiy matnga Claude javob beradi) ---
+# Kalit berilmasa yordamchi o'chiq: bot faqat kod va bildirishnomalar bilan ishlaydi.
+ANTHROPIC_API_KEY = env('ANTHROPIC_API_KEY', default='')
+AI_MODEL = env('AI_MODEL', default='claude-haiku-5-5')
+AI_MAX_TOKENS = 600
+AI_TIMEOUT = 20  # soniya: Claude javob bermasa, mijozga xato xabari boradi
+AI_TARIX_UZUNLIGI = 10  # har chat uchun bazada saqlanadigan oxirgi xabarlar
+AI_SOATLIK_CHEGARA = env.int('AI_SOATLIK_CHEGARA', default=20)  # bitta chat soatiga nechta savol bera oladi
+AI_XABAR_UZUNLIGI = 1000
 
 
 # --- Admin panel (django-unfold) ---
