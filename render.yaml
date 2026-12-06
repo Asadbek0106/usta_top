@@ -34,6 +34,11 @@ services:
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
+      # AI yordamchi: kalit bo'lmasa bot AI'siz (avvalgidek) ishlaydi
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ADMIN_TELEGRAM
+        sync: false
 
   # React (Vite) frontend: statik fayllar sifatida CDN orqali beriladi.
   - type: web
@@ -46,6 +51,28 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+    # Xavfsizlik sarlavhalari (brauzer uchun):
+    # - frame-ancestors / X-Frame-Options: saytni boshqa sahifa ichiga joylab, foydalanuvchini aldab
+    #   tugma bostirib bo'lmaydi (clickjacking);
+    # - CSP: skript faqat o'z domenimizdan yuklanadi — biror joyda XSS chiqsa ham begona skript ishlamaydi.
+    #   img-src'da https: — R2/S3 omboridagi imzolangan rasm manzillari uchun; blob: — yuklashdan oldingi ko'rinish.
+    #   style-src'dagi 'unsafe-inline' React'ning style={{...}} atributlari uchun (skript emas).
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), microphone=(), geolocation=(), payment=()"
     routes:
       # Lokaldagi Vite proxy'si bilan bir xil: /api/... so'rovlari backend'ga uzatiladi,
       # brauzer uchun hammasi bitta domenda turadi va CORS kerak bo'lmaydi.

@@ -9,7 +9,7 @@ Usta — santexnik, elektrik, kafelchi, konditsioner ustasi, mebelchi va boshqa 
 | Sayt (React) | `frontend/` — [frontend/README.md](frontend/README.md) |
 | API (Django REST Framework) | `apps/`, `config/` — hujjat: `/api/docs/` |
 | Admin panel | `/admin/` |
-| Telegram bot | raqamni tasdiqlash, parolni tiklash, ariza bildirishnomalari |
+| Telegram bot | raqamni tasdiqlash, parolni tiklash, ariza bildirishnomalari, AI yordamchi |
 
 ## Qaysi muammoni hal qiladi
 
@@ -78,6 +78,29 @@ Mijoz ish bajarilgach ustaga o'zi to'laydi (naqd yoki karta orqali). Platforma o
 
 Ro'yxatdan o'tishda raqamni tasdiqlagan Telegram akkaunt avtomatik ulanadi; avval ro'yxatdan o'tgan foydalanuvchi botga raqamini yuborsa ulanadi. Xabarlarni "Arizalarim" sahifasida o'chirib qo'yish mumkin.
 
+### AI yordamchi (Telegram bot ichida)
+
+Botga oddiy matn yozilsa, Claude javob beradi va **platformadagi haqiqiy ma'lumotdan** foydalanadi:
+
+```
+Mijoz: Toshkentda santexnik kerak
+Bot:   Toshkentda 3 ta santexnik topildi:
+       1. Akmal Karimov — ⭐ 4.9 (12 sharh), 80 000 so'mdan, 6 yil tajriba
+          https://usta.uz/ustalar/7
+       ...
+```
+
+- Ma'lumot promptga yozilmaydi: Claude asboblarni chaqiradi (`kategoriyalar_royxati`, `shaharlar_royxati`,
+  `ustalarni_qidir`, `usta_haqida`), ular bazadan faqat **tasdiqlangan** ustalarni oladi (eng ko'pi 5 ta).
+- **Telefon raqam hech qachon berilmaydi** (u narx kelishilgandan keyin saytda ochiladi). Usta tavsifi yoki
+  sharhga yozib qo'yilgan raqam ham yashiriladi.
+- Usta topilmasa, bot ustani o'ylab topmaydi; platformaga aloqasiz savollarni muloyim rad etadi.
+- Suhbat tarixi bazada (`SuhbatXabari`, har chat uchun oxirgi 10 ta xabar), `/reset` tozalaydi.
+- Har chatga soatiga 20 ta savol (API xarajatini cheklash), Claude 20 soniyada javob bermasa yoki xato bo'lsa,
+  mijozga adminga murojaat qilish taklif qilinadi.
+- Javob fonda tayyorlanadi: webhook Telegram'ga darhol javob qaytaradi.
+- `ANTHROPIC_API_KEY` berilmasa yordamchi o'chiq, bot avvalgidek ishlaydi.
+
 ### Admin uchun
 
 Admin panel (`/admin/`, `django-unfold` asosida, o'zbek tilida, tungi rejim bilan):
@@ -94,6 +117,7 @@ Admin panel (`/admin/`, `django-unfold` asosida, o'zbek tilida, tungi rejim bila
 | Backend | Python 3.14, Django 6.1, Django REST Framework 3.18 |
 | Autentifikatsiya | JWT (`djangorestframework-simplejwt`), refresh token rotatsiyasi va blacklist |
 | Telegram | Bot API (webhook; lokalda polling), tashqi kutubxonasiz |
+| AI yordamchi | Anthropic Claude API (tool use), `anthropic` SDK |
 | Rasmlar | Pillow: burilishni to'g'rilash, kichraytirish, EXIF'ni tozalash |
 | Filtr va qidiruv | `django-filter`, DRF `SearchFilter`, `OrderingFilter` |
 | API hujjati | OpenAPI 3 (`drf-spectacular`), Swagger UI va ReDoc |
@@ -130,9 +154,13 @@ usta/
 │   ├── ustalar/           # Shahar, Kategoriya, Usta, Xizmat, Sevimli, Ish, IshRasm
 │   │   ├── services.py    # statistika, javob tezligi
 │   │   └── portfolio.py   # ishlar, rasmlarni tayyorlash, tartiblash
-│   └── arizalar/          # Ariza, ArizaRasm, ArizaTarixi, Sharh
-│       ├── services.py    # holat o'tishlari
-│       └── bildirishnomalar.py  # Telegram xabarlari
+│   ├── arizalar/          # Ariza, ArizaRasm, ArizaTarixi, Sharh
+│   │   ├── services.py    # holat o'tishlari
+│   │   └── bildirishnomalar.py  # Telegram xabarlari
+│   └── yordamchi/         # AI yordamchi (Claude tool use)
+│       ├── asboblar.py    # bazadan qidiruv asboblari, telefonni yashirish
+│       ├── prompt.py      # system prompt
+│       └── services.py    # suhbat, tarix, chegara, fonda javob
 ├── config/
 │   ├── settings/          # base, dev, prod, test
 │   ├── urls.py            # admin, Swagger, /health/, /api/v1/
@@ -197,6 +225,12 @@ Bot sozlanmasa ham sayt ishlaydi: ro'yxatdan o'tish kodsiz bo'ladi, parolni tikl
 
 Lokal sinov uchun alohida bot ishlating: polling serverdagi bot webhook'ini uzib qo'yadi.
 
+AI yordamchini yoqish uchun `.env` ga kalit qo'shing va botga oddiy matn yozing (masalan, "santexnik kerak"):
+```
+ANTHROPIC_API_KEY=sk-ant-...
+ADMIN_TELEGRAM=sizning_username
+```
+
 ### Namuna ma'lumotlar
 
 `demo_data` 10 ta usta, 5 ta mijoz, oxirgi 6 oyga tarqatilgan 60 ta ariza (tarixi, sharhlari, usta javoblari bilan) va rasmli portfolio ishlarini yaratadi. Qayta ishga tushirilsa, dublikat qilmaydi.
@@ -217,6 +251,9 @@ Portfolio rasmlari kod bilan chizilgan namunalar. Taqdimot uchun ularni haqiqiy 
 | `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | serverda | Ruxsat etilgan domenlar |
 | `DATABASE_URL` | serverda | `postgres://FOYDALANUVCHI:PAROL@HOST:5432/BAZA` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | — | Raqamni tasdiqlash, parolni tiklash, bildirishnomalar |
+| `ANTHROPIC_API_KEY` | — | AI yordamchi. Bo'sh bo'lsa o'chiq |
+| `AI_MODEL`, `AI_SOATLIK_CHEGARA` | — | Claude modeli (sukut: `claude-haiku-5-5`), bitta chatga soatlik savollar soni |
+| `BOT_NOMI`, `ADMIN_TELEGRAM` | — | Bot xabarlaridagi nom (sukut: `Usta`) va muammo bo'lsa yo'naltiriladigan admin (@siz) |
 | `FRONTEND_URL` | — | Sayt manzili: Telegram xabaridagi "Arizani ochish" tugmasi (faqat `https://`) va admin paneldagi havola |
 | `EMAIL_*`, `HTTPS`, `LOG_LEVEL` | — | Faqat production (`prod.py`) |
 
@@ -386,7 +423,7 @@ docker compose down -v     # bazani ham tozalash
 | `usta-frontend` | React statik sayt; `/api/*` va `/media/*` `usta-api` ga yo'naltiriladi |
 | `usta-db` | PostgreSQL |
 
-Birinchi marta: Render Dashboard → **New → Blueprint** → repozitoriyni tanlang. `usta-api` ning **Environment** bo'limiga `DJANGO_SUPERUSER_TELEFON`, `DJANGO_SUPERUSER_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` va `FRONTEND_URL` ni qo'shing. Keyin `master` ga push qilish kifoya.
+Birinchi marta: Render Dashboard → **New → Blueprint** → repozitoriyni tanlang. `usta-api` ning **Environment** bo'limiga `DJANGO_SUPERUSER_TELEFON`, `DJANGO_SUPERUSER_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `FRONTEND_URL` va (AI yordamchi uchun) `ANTHROPIC_API_KEY`, `ADMIN_TELEGRAM` ni qo'shing. Keyin `master` ga push qilish kifoya.
 
 Bepul rejaning cheklovlari:
 

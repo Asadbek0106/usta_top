@@ -39,18 +39,21 @@ LOCAL_APPS = [
     'apps.accounts',
     'apps.ustalar',
     'apps.arizalar',
+    'apps.yordamchi',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'apps.core.middleware.SorovHajmiCheklovi',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'apps.core.middleware.KirishSahifalariCheklovi',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -103,6 +106,16 @@ MEDIA_ROOT = Path(env('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
 # Bitta arizaga nechta rasm va har biri necha MB gacha bo'lishi mumkin
 ARIZA_RASM_SONI = 5
 ARIZA_RASM_HAJMI_MB = 5
+# Rasmdagi piksellar soni chegarasi. Fayl hajmi kichik bo'lsa ham (bir rangli 150 KB PNG) 12000x12000 rasm
+# xotirada 1 GB dan ko'p joy oladi va serverni to'xtatadi. 40 Mpx — eng yaxshi telefon kamerasidan ham katta.
+RASM_MAX_PIKSEL = 40_000_000
+# Butun so'rov hajmi (portfolio: 10 ta rasm x 5 MB + matn). Undan kattasi o'qilmasdan rad etiladi
+SOROV_HAJMI_MB = 55
+# Admin panel va /api-auth/ login'i: (urinishlar soni, necha soniya ichida) — IP va telefon raqam bo'yicha alohida
+ADMIN_KIRISH_CHEKLOVI = (10, 15 * 60)
+# Mijoz IP'si qaysi sarlavhalardan olinadi (birinchisi to'g'ri IP bo'lsa, o'sha). Bo'sh bo'lsa — REMOTE_ADDR.
+# Bu sarlavhalarni faqat ularni o'zi yozadigan proksi (Cloudflare) ortida yoqing: aks holda ularni soxtalash mumkin.
+KLIENT_IP_SARLAVHALARI = env.list('KLIENT_IP_SARLAVHALARI', default=[])
 # Usta portfoliosi: bitta ishda nechta rasm, bitta ustada nechta ish
 PORTFOLIO_RASM_SONI = 10
 PORTFOLIO_ISH_SONI = 30
@@ -124,14 +137,16 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'apps.core.pagination.StandardPagination',
     # Umumiy cheklov: bitta IP (anonim) yoki bitta foydalanuvchi daqiqasiga shuncha so'rov yubora oladi
+    # IP X-Forwarded-For'dan emas, ishonchli manbadan olinadi: apps/core/throttling.py
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
-        'rest_framework.throttling.UserRateThrottle',
+        'apps.core.throttling.AnonCheklov',
+        'apps.core.throttling.FoydalanuvchiCheklov',
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '60/minute',
         'user': '300/minute',
         'auth': '5/minute',
+        'login_telefon': '10/hour',  # bitta raqamga: IP'ni almashtirib parol terishdan himoya
         'ariza': '20/hour',
     },
 }
@@ -177,6 +192,19 @@ TASDIQ_KOD_URINISHLAR = 5
 FRONTEND_URL = env('FRONTEND_URL', default='')
 # Xabar fonda (alohida oqimda) yuboriladi: Telegram sekin javob bersa ham sayt kutib qolmaydi
 BILDIRISHNOMA_FONDA = True
+# Bot va saytning ko'rinadigan nomi, muammo bo'lsa yo'naltiriladigan admin (@siz, masalan usta_admin)
+BOT_NOMI = env('BOT_NOMI', default='Usta')
+ADMIN_TELEGRAM = env('ADMIN_TELEGRAM', default='').lstrip('@')
+
+# --- AI yordamchi (botga yozilgan oddiy matnga Claude javob beradi) ---
+# Kalit berilmasa yordamchi o'chiq: bot faqat kod va bildirishnomalar bilan ishlaydi.
+ANTHROPIC_API_KEY = env('ANTHROPIC_API_KEY', default='')
+AI_MODEL = env('AI_MODEL', default='claude-haiku-5-5')
+AI_MAX_TOKENS = 600
+AI_TIMEOUT = 20  # soniya: Claude javob bermasa, mijozga xato xabari boradi
+AI_TARIX_UZUNLIGI = 10  # har chat uchun bazada saqlanadigan oxirgi xabarlar
+AI_SOATLIK_CHEGARA = env.int('AI_SOATLIK_CHEGARA', default=20)  # bitta chat soatiga nechta savol bera oladi
+AI_XABAR_UZUNLIGI = 1000
 
 
 # --- Admin panel (django-unfold) ---

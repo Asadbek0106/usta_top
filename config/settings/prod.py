@@ -54,6 +54,11 @@ if S3_BUCKET:
 # Proxy "asl so'rov HTTPS edi" degan sarlavhani qo'shadi, Django unga ishonadi.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# Render doim Cloudflare ortida: Cloudflare mijozning haqiqiy IP'sini shu sarlavhalarga o'zi yozadi va mijoz ularni
+# o'zgartira olmaydi. X-Forwarded-For'ga esa ishonib bo'lmaydi (Render uni tozalamaydi). Boshqa xostingda
+# (Cloudflare'siz) KLIENT_IP_SARLAVHALARI= deb bo'sh qoldiring.
+KLIENT_IP_SARLAVHALARI = env.list('KLIENT_IP_SARLAVHALARI', default=['True-Client-IP', 'CF-Connecting-IP'])
+
 # Docker'da lokal sinov uchun HTTPS=False qilinadi, haqiqiy serverda True qoladi.
 HTTPS = env.bool('HTTPS', default=True)
 SECURE_SSL_REDIRECT = HTTPS

@@ -7,11 +7,12 @@ from drf_spectacular.utils import extend_schema, extend_schema_view, inline_seri
 from rest_framework import generics, serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
+
+from apps.core.throttling import SohaCheklov, TelefonCheklov
 
 from .models import TelefonTasdiq
 from .serializers import LoginSerializer, ParolTiklashSerializer, RegisterSerializer, UserSerializer
@@ -45,7 +46,7 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [SohaCheklov]
     throttle_scope = 'auth'
 
     def create(self, request, *args, **kwargs):
@@ -60,7 +61,8 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
-    throttle_classes = [ScopedRateThrottle]
+    # IP bo'yicha (daqiqasiga 5) va telefon raqam bo'yicha (soatiga 10) — ikkalasi ham
+    throttle_classes = [SohaCheklov, TelefonCheklov]
     throttle_scope = 'auth'
 
 
@@ -69,7 +71,7 @@ class ParolTiklashView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [SohaCheklov]
     throttle_scope = 'auth'
 
     @extend_schema(
