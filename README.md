@@ -112,6 +112,13 @@ Bot buyruqlari ("/" bosilganda menyuda chiqadi, server ishga tushganda `setMyCom
 | `/yordam` | Bot imkoniyatlari va saytdagi sahifalar havolalari |
 | `/reset` | AI suhbat tarixini tozalash (faqat AI yoqilganda) |
 
+### MCP server (Claude Desktop, Claude Code va boshqa AI ilovalar)
+
+Platformani AI ilovalarga [MCP](https://modelcontextprotocol.io) orqali ulaydi: AI ustalarni qidiradi,
+foydalanuvchi nomidan ariza yuboradi, narx taklifiga javob beradi va arizalar holatini kuzatadi.
+Server REST API orqali ishlaydi, shuning uchun backend'dagi ruxsatlar va telefon qoidasi o'z kuchida qoladi.
+O'rnatish, Claude Desktop sozlamasi va tool'lar ro'yxati: [`mcp_server/README.md`](mcp_server/README.md).
+
 ### Admin uchun
 
 Admin panel (`/admin/`, `django-unfold` asosida, o'zbek tilida, tungi rejim bilan):
@@ -171,7 +178,9 @@ usta/
 │   └── yordamchi/         # AI yordamchi (Claude tool use)
 │       ├── asboblar.py    # bazadan qidiruv asboblari, telefonni yashirish
 │       ├── prompt.py      # system prompt
-│       └── services.py    # suhbat, tarix, chegara, fonda javob
+│       ├── services.py    # suhbat, tarix, chegara, fonda javob
+│       └── views.py       # asboblarning API ko'rinishi (MCP server uchun)
+├── mcp_server/            # MCP server (python -m mcp_server), README ichida
 ├── config/
 │   ├── settings/          # base, dev, prod, test
 │   ├── urls.py            # admin, Swagger, /health/, /api/v1/
@@ -179,7 +188,7 @@ usta/
 ├── frontend/              # React ilovasi
 ├── templates/admin/       # admin dashboard
 ├── locale/uz/             # admin panel tarjimasi
-├── requirements/          # base.txt, dev.txt
+├── requirements/          # base.txt, dev.txt, mcp.txt
 ├── .github/workflows/     # CI/CD
 ├── Dockerfile, docker-compose.yml, render.yaml
 └── .env.example
@@ -336,6 +345,13 @@ Katalog parametrlari:
 | POST | `arizalar/{id}/bekor/` | ishtirokchilar | Bekor qilish |
 | POST | `arizalar/{id}/sharh/` | mijoz | Baho (1–5) va sharh, faqat bajarilgan arizaga |
 | POST | `arizalar/{id}/sharh/javob/` | usta | Sharhga javob |
+
+### AI asboblari (ommaviy, MCP server uchun)
+
+| Metod | URL | Tavsif |
+|---|---|---|
+| GET | `yordamchi/ustalarni-qidir/` | `?kategoriya=` (majburiy), `shahar`, `narx_max`, `saralash=reyting\|arzon\|tajriba`. Eng mos 5 ta usta, telefonsiz |
+| GET | `yordamchi/ustalar/{id}/` | Usta haqida: xizmatlar, narxlar, oxirgi sharhlar; matndagi raqamlar yashiriladi |
 
 ```
             usta narx aytadi          mijoz rozi
