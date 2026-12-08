@@ -1,7 +1,9 @@
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 import environ
+from celery.schedules import crontab
 from django.templatetags.static import static
 from django.urls import reverse_lazy
 
@@ -80,6 +82,25 @@ DATABASES = {
 }
 DATABASES['default']['CONN_MAX_AGE'] = env.int('DB_CONN_MAX_AGE', default=60)
 DATABASES['default']['CONN_HEALTH_CHECKS'] = True
+
+# --- Redis: umumiy kesh ---
+# Kesh so'rovlar cheklovi (DRF throttling) va admin login cheklovi hisoblagichlarini saqlaydi.
+# Xotiradagi kesh (LocMem) har bir gunicorn jarayonida alohida: 2 ta worker'da limitlar amalda 2 baravar
+# oshib ketadi, server qayta ishga tushganda esa nolga tushadi. Redis'da hisoblagich hamma jarayonlar uchun bitta.
+# REDIS_URL berilmasa (lokal ishlab chiqish, Render bepul tarifi) — avvalgidek xotiradagi kesh.
+REDIS_URL = env('REDIS_URL', default='')
+if REDIS_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+            'KEY_PREFIX': 'usta',
+        },
+    }
+else:
+    CACHES = {
+        'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+    }
 
 AUTH_USER_MODEL = 'accounts.User'
 
@@ -161,6 +182,11 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
+# Brauzerdagi refresh token HttpOnly cookie'da (apps/accounts/cookie.py). Secure: faqat HTTPS orqali yuboriladi
+# (prod.py'da HTTPS sozlamasiga bog'lanadi; lokal http://localhost'da DEBUG bo'lgani uchun o'chiq).
+REFRESH_COOKIE_NOMI = 'usta_refresh'
+REFRESH_COOKIE_SECURE = not DEBUG
+
 # --- Swagger / OpenAPI ---
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Usta API',
@@ -190,11 +216,56 @@ TASDIQ_KOD_URINISHLAR = 5
 # Ariza bildirishnomalarida "Arizani ochish" tugmasi shu manzilga olib boradi (masalan https://usta.uz).
 # Telegram faqat https havolani tugma qiladi, shuning uchun lokalda tugma chiqmaydi.
 FRONTEND_URL = env('FRONTEND_URL', default='')
-# Xabar fonda (alohida oqimda) yuboriladi: Telegram sekin javob bersa ham sayt kutib qolmaydi
+# Xabar fonda yuboriladi: Telegram sekin javob bersa ham sayt kutib qolmaydi.
+# Celery yoqilgan bo'lsa — Celery vazifasi (xato bo'lsa qayta urinadi), aks holda — alohida oqim (thread).
 BILDIRISHNOMA_FONDA = True
 # Bot va saytning ko'rinadigan nomi, muammo bo'lsa yo'naltiriladigan admin (@siz, masalan usta_admin)
 BOT_NOMI = env('BOT_NOMI', default='Usta')
 ADMIN_TELEGRAM = env('ADMIN_TELEGRAM', default='').lstrip('@')
+
+# --- Celery: fon vazifalari va rejali vazifalar ---
+# Broker — vazifalar navbati. U keshdan alohida Redis bazasida turadi: kesh tozalansa (cache.clear() — FLUSHDB),
+# navbatdagi vazifalar ham o'chib ketmasin. CELERY_BROKER_URL berilmasa, REDIS_URL'ning 1-bazasi olinadi.
+# Broker ham, Redis ham bo'lmasa Celery o'chiq: bildirishnomalar avvalgidek thread'da ketadi.
+
+
+def _redis_bazasi(url, raqam):
+    """redis://host:6379/0 → redis://host:6379/<raqam> (parol va ?parametrlar saqlanadi)."""
+    qismlar = urlsplit(url)
+    return urlunsplit(qismlar._replace(path=f'/{raqam}'))
+
+
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default=_redis_bazasi(REDIS_URL, 1) if REDIS_URL else '')
+CELERY_YOQILGAN = env.bool('CELERY_YOQILGAN', default=bool(CELERY_BROKER_URL))
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_IGNORE_RESULT = True  # vazifa natijalari kerak emas: result backend ishlatilmaydi
+# Vazifa bajarib bo'lingandan keyin tasdiqlanadi: worker o'rtada o'chib qolsa, vazifa yo'qolmaydi
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_TIME_LIMIT = 120  # soniya: osilib qolgan vazifa majburan to'xtatiladi
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# AI javoblari (5–15 soniya) alohida navbatda: ular ko'payib ketsa ham bildirishnomalar kechikmaydi.
+# Worker ikkala navbatni ham tinglaydi: celery -A config worker -Q celery,ai
+CELERY_TASK_ROUTES = {
+    'apps.yordamchi.tasks.*': {'queue': 'ai'},
+}
+
+# Eskirgan tasdiqlash kodlari shuncha vaqtdan keyin bazadan o'chiriladi (kod 10 daqiqa amal qiladi,
+# "10 daqiqada 3 ta kod" cheklovi ham shu yozuvlarga qaraydi — bir kun bemalol yetadi)
+TASDIQ_KOD_SAQLASH = timedelta(days=1)
+
+# Celery Beat jadvali (Toshkent vaqti bilan). Ishga tushirish: celery -A config beat
+CELERY_BEAT_SCHEDULE = {
+    'eski-tasdiq-kodlarini-tozalash': {
+        'task': 'apps.accounts.tasks.eski_tasdiq_kodlarini_tozala',
+        'schedule': crontab(hour=3, minute=0),
+    },
+    'eskirgan-jwt-tokenlarni-tozalash': {
+        'task': 'apps.accounts.tasks.eskirgan_tokenlarni_tozala',
+        'schedule': crontab(hour=3, minute=30),
+    },
+}
 
 # --- AI yordamchi (botga yozilgan oddiy matnga Claude javob beradi) ---
 # Kalit berilmasa yordamchi o'chiq: bot faqat kod va bildirishnomalar bilan ishlaydi.

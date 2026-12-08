@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
-import { api, KALITLAR, tokenlar } from '../api/client'
+import { api, KALITLAR, refreshBody, tokenlar } from '../api/client'
 
 const AuthContext = createContext(null)
 
@@ -41,7 +41,7 @@ export function AuthProvider({ children }) {
     const chiqarildi = () => setUser(null)
     // Boshqa tabda kirilsa yoki chiqilsa, bu tab ham shunga moslashadi
     const boshqaTab = (e) => {
-      if (e.key === null || e.key === KALITLAR.access || e.key === KALITLAR.refresh) meniYangila()
+      if (e.key === null || e.key === KALITLAR.access) meniYangila()
     }
     window.addEventListener('usta:chiqish', chiqarildi)
     window.addEventListener('storage', boshqaTab)
@@ -65,9 +65,8 @@ export function AuthProvider({ children }) {
   }, [])
 
   const chiqish = useCallback(async () => {
-    const refresh = tokenlar.refresh
-    // Refresh token serverda qora ro'yxatga tushishi uchun avval so'rov, keyin tozalash
-    if (refresh) await api('/auth/logout/', { method: 'POST', body: { refresh } }).catch(() => {})
+    // Refresh token (cookie'da) serverda qora ro'yxatga tushadi va cookie o'chiriladi, keyin access tozalanadi
+    await api('/auth/logout/', { method: 'POST', body: refreshBody() }).catch(() => {})
     tokenlar.tozala()
     setUser(null)
   }, [])

@@ -4,19 +4,20 @@ Oqim: mijoz xabari → tarix (bazadan oxirgi xabarlar) → Claude (asboblar bila
 
 - ANTHROPIC_API_KEY berilmasa yordamchi o'chiq: bot avvalgidek ishlayveradi.
 - Claude 5–15 soniya javob beradi, webhook esa Telegram'ga darhol 200 qaytarishi kerak.
-  Shuning uchun javob fonda (alohida oqimda) tayyorlanadi — bildirishnomalardagi kabi.
+  Shuning uchun javob fonda tayyorlanadi: Celery vazifasi (apps/yordamchi/tasks.py) yoki alohida oqim.
 - Har chat uchun soatlik chegara bor: API pulli, bitta odam butun limitni sarflab qo'ymasin.
 """
 import html
 import json
 import logging
-import threading
 from datetime import timedelta
 from functools import lru_cache
 
 from django.conf import settings
 from django.db import close_old_connections
 from django.utils import timezone
+
+from apps.core.fon import fonda_bajar
 
 from .asboblar import ASBOBLAR, bajar
 from .models import SuhbatXabari
@@ -160,8 +161,14 @@ def _javob_tayyorla_va_yubor(chat_id, matn):
 
 
 def javob_yubor(chat_id, matn):
-    """Webhook'dan chaqiriladi: javobni fonda tayyorlab, Telegram'ga yuboradi."""
+    """Webhook'dan chaqiriladi: javobni fonda tayyorlab, Telegram'ga yuboradi.
+
+    Celery yoqilgan bo'lsa — alohida "ai" navbatida (sekin Claude javoblari bildirishnomalarni ushlab qolmaydi,
+    deploy paytida ham yo'qolmaydi), aks holda — alohida oqimda.
+    """
     if settings.BILDIRISHNOMA_FONDA:
-        threading.Thread(target=_javob_tayyorla_va_yubor, args=(chat_id, matn), daemon=True).start()
+        from .tasks import ai_javob
+
+        fonda_bajar(ai_javob, (chat_id, matn), zaxira=_javob_tayyorla_va_yubor)
     else:
         _javob_tayyorla_va_yubor(chat_id, matn)

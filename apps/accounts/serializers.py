@@ -1,6 +1,9 @@
+import hmac
+
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from rest_framework import serializers
@@ -19,25 +22,32 @@ class TelefonField(serializers.CharField):
 
 
 def tasdiq_kodini_tekshir(telefon, kod, maqsad):
-    """Telegram bot bergan kodni tekshiradi va TelefonTasdiq yozuvini qaytaradi (xato bo'lsa ValidationError)."""
+    """Telegram bot bergan kodni tekshiradi va TelefonTasdiq yozuvini qaytaradi (xato bo'lsa ValidationError).
+
+    Yozuv select_for_update bilan qulflanadi: bir vaqtda yuborilgan ko'p so'rov urinishlar chegarasini
+    (TASDIQ_KOD_URINISHLAR) chetlab o'tib, 6 xonali kodni tanlab topa olmaydi — har bir urinish navbat bilan sanaladi.
+    """
     if not kod:
         raise serializers.ValidationError({'kod': "Telegram botdan olingan kodni kiriting."})
-    tasdiq = TelefonTasdiq.objects.filter(
-        telefon=telefon,
-        maqsad=maqsad,
-        ishlatilgan=False,
-        yaratilgan__gte=timezone.now() - settings.TASDIQ_KOD_MUDDATI,
-    ).first()
-    if tasdiq is None:
-        raise serializers.ValidationError(
-            {'kod': "Bu raqam uchun amaldagi kod yo'q. Botga raqamingizni yuborib, yangi kod oling."},
-        )
-    if tasdiq.urinishlar >= settings.TASDIQ_KOD_URINISHLAR:
-        raise serializers.ValidationError({'kod': "Urinishlar tugadi. Botdan yangi kod oling."})
-    if tasdiq.kod != kod:
-        # Kodni tanlab topishning oldini olish: har bir xato urinish hisoblanadi
-        TelefonTasdiq.objects.filter(pk=tasdiq.pk).update(urinishlar=F('urinishlar') + 1)
-        raise serializers.ValidationError({'kod': "Kod noto'g'ri."})
+    xato = None
+    # Xato urinish hisoblagichi tranzaksiya ichida oshiriladi va ValidationError tranzaksiyadan TASHQARIDA
+    # ko'tariladi: aks holda xato bilan birga hisoblagich ham orqaga qaytarilardi.
+    with transaction.atomic():
+        tasdiq = TelefonTasdiq.objects.select_for_update().filter(
+            telefon=telefon,
+            maqsad=maqsad,
+            ishlatilgan=False,
+            yaratilgan__gte=timezone.now() - settings.TASDIQ_KOD_MUDDATI,
+        ).first()
+        if tasdiq is None:
+            xato = "Bu raqam uchun amaldagi kod yo'q. Botga raqamingizni yuborib, yangi kod oling."
+        elif tasdiq.urinishlar >= settings.TASDIQ_KOD_URINISHLAR:
+            xato = "Urinishlar tugadi. Botdan yangi kod oling."
+        elif not hmac.compare_digest(tasdiq.kod, kod):
+            TelefonTasdiq.objects.filter(pk=tasdiq.pk).update(urinishlar=F('urinishlar') + 1)
+            xato = "Kod noto'g'ri."
+    if xato:
+        raise serializers.ValidationError({'kod': xato})
     return tasdiq
 
 
@@ -107,6 +117,30 @@ class ParolTiklashSerializer(serializers.Serializer):
             raise serializers.ValidationError({'password': list(e.messages)}) from e
         attrs['tasdiq'] = tasdiq_kodini_tekshir(attrs['telefon'], attrs['kod'], TelefonTasdiq.Maqsad.TIKLASH)
         attrs['user'] = user
+        return attrs
+
+
+class ParolOzgartirishSerializer(serializers.Serializer):
+    """Tizimga kirgan foydalanuvchi parolini o'zgartirishi: eski parol tekshiriladi."""
+
+    eski_parol = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password2 = serializers.CharField(write_only=True, style={'input_type': 'password'})
+
+    def validate_eski_parol(self, qiymat):
+        if not self.context['request'].user.check_password(qiymat):
+            raise serializers.ValidationError("Joriy parol noto'g'ri.")
+        return qiymat
+
+    def validate(self, attrs):
+        if attrs['password'] != attrs['password2']:
+            raise serializers.ValidationError({'password2': "Parollar mos kelmadi."})
+        if attrs['password'] == attrs['eski_parol']:
+            raise serializers.ValidationError({'password': "Yangi parol eskisidan farq qilishi kerak."})
+        try:
+            validate_password(attrs['password'], user=self.context['request'].user)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({'password': list(e.messages)}) from e
         return attrs
 
 

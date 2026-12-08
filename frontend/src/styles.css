@@ -189,6 +189,14 @@ a {
   color: #dbe3f0;
 }
 
+a.foydalanuvchi__ism {
+  text-decoration: none;
+}
+
+a.foydalanuvchi__ism:hover {
+  color: #fff;
+}
+
 .sarlavha__usta {
   color: var(--oq);
   text-decoration: none;

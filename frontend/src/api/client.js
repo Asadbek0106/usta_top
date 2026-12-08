@@ -1,22 +1,31 @@
 // Backend bilan ishlash uchun yagona joy: token qo'shish, yangilash, bekor qilish va xatolarni o'qish.
 
 const BASE = '/api/v1'
-export const KALITLAR = { access: 'usta.access', refresh: 'usta.refresh' }
+export const KALITLAR = { access: 'usta.access' }
+// Avvalgi versiya refresh tokenni localStorage'da saqlardi. Endi u HttpOnly cookie'da (JavaScript uni ko'rmaydi):
+// eski kalit birinchi yangilanishda serverga yuboriladi, server yangisini cookie'ga yozadi, eskisi o'chiriladi.
+export const ESKI_REFRESH_KALITI = 'usta.refresh'
 
 // Token talab qilmaydigan va eskirgan token yuborilsa 401 qaytaradigan manzillar
 const OCHIQ_YOLLAR = ['/auth/login/', '/auth/register/', '/auth/refresh/', '/auth/logout/', '/auth/parol-tiklash/']
 
+// Faqat qisqa muddatli (30 daqiqa) access token saqlanadi. Uzoq muddatli refresh token — HttpOnly cookie'da:
+// saytda XSS bo'lsa ham uni o'g'irlab bo'lmaydi.
 export const tokenlar = {
   get access() { return localStorage.getItem(KALITLAR.access) },
-  get refresh() { return localStorage.getItem(KALITLAR.refresh) },
-  saqla({ access, refresh }) {
+  saqla({ access }) {
     if (access) localStorage.setItem(KALITLAR.access, access)
-    if (refresh) localStorage.setItem(KALITLAR.refresh, refresh)
   },
   tozala() {
     localStorage.removeItem(KALITLAR.access)
-    localStorage.removeItem(KALITLAR.refresh)
+    localStorage.removeItem(ESKI_REFRESH_KALITI)
   },
+}
+
+// Refresh cookie bilan ishlaydigan so'rovlar uchun body: eski (localStorage'dagi) token bo'lsa — u, aks holda bo'sh
+export function refreshBody() {
+  const eski = localStorage.getItem(ESKI_REFRESH_KALITI)
+  return eski ? { refresh: eski } : {}
 }
 
 // Server JSON emas, HTML xato sahifasi qaytarganda foydalanuvchiga ko'rsatiladigan matn
@@ -62,16 +71,17 @@ const ALOQA_YOQ = "Server bilan aloqa yo'q. Internetni tekshirib, qaytadan urini
 let yangilanish = null
 
 function tokenniYangila() {
-  const refresh = tokenlar.refresh
-  if (!refresh) return Promise.resolve(false)
+  // Refresh token cookie'da: brauzer uni /auth/refresh/ so'roviga o'zi qo'shadi (sayt va API bitta domenda)
   yangilanish ??= fetch(`${BASE}/auth/refresh/`, {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh }),
+    body: JSON.stringify(refreshBody()),
   })
     .then(async (javob) => {
       if (!javob.ok) return false
       tokenlar.saqla(await javob.json())
+      localStorage.removeItem(ESKI_REFRESH_KALITI)  // endi cookie'da
       return true
     })
     // Tarmoq uzilgan bo'lsa foydalanuvchini tizimdan chiqarmaymiz — keyinroq yana urinadi
@@ -118,7 +128,7 @@ export async function api(yol, { method = 'GET', body, params, signal, qaytaUrin
   let javob
   try {
     const jonatma = body === undefined || formaMi ? body : JSON.stringify(body)
-    javob = await fetch(url, { method, headers, signal, body: jonatma })
+    javob = await fetch(url, { method, headers, signal, body: jonatma, credentials: 'same-origin' })
   } catch (err) {
     if (bekorQilinganmi(err)) throw err
     throw new ApiXato(0, ALOQA_YOQ)

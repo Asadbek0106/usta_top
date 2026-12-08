@@ -17,4 +17,10 @@ export default defineConfig({
       '/media': { target: process.env.API_PROXY || 'http://127.0.0.1:8000', changeOrigin: false },
     },
   },
+  // Testlar (npm test): brauzer o'rniga jsdom, har test faylidan keyin DOM tozalanadi
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.js'],
+    restoreMocks: true,
+  },
 })

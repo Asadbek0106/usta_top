@@ -4,18 +4,20 @@ Qoidalar:
 - Xabar faqat Telegram ulangan (bot raqamini tasdiqlagan) va bildirishnomalarni o'chirmagan odamga ketadi.
 - Xabar tranzaksiya muvaffaqiyatli tugagandan keyin yuboriladi (on_commit): bazaga yozilmagan
   o'zgarish haqida xabar ketib qolmaydi.
-- Telegram sekin yoki ishlamay qolsa ham sayt kutmaydi: xabar alohida oqimda yuboriladi.
+- Telegram sekin yoki ishlamay qolsa ham sayt kutmaydi: xabar fonda yuboriladi.
+  Celery yoqilgan bo'lsa — Celery vazifasi orqali (tarmoq xatosi yoki Telegram limiti bo'lsa qayta urinadi,
+  server qayta ishga tushsa ham xabar navbatda saqlanadi). Celery bo'lmasa — alohida oqimda (thread).
 - Foydalanuvchi botni bloklagan bo'lsa, chat_id o'chiriladi: keyin saytda "Telegram ulanmagan" ko'rinadi.
 """
 import html
 import logging
-import threading
 
 from django.conf import settings
 from django.db import transaction
 
 from apps.accounts.models import User
 from apps.accounts.telegram import xabar_yubor
+from apps.core.fon import fonda_bajar
 
 from .models import Ariza
 
@@ -35,11 +37,24 @@ def _ariza_tugmasi():
 
 
 def _yubor_va_tekshir(user_id, chat_id, matn, klaviatura):
+    """Xabarni yuboradi. Qaytaradi: True — ish tugadi (yuborildi yoki qayta urinishning foydasi yo'q),
+    False — vaqtinchalik xato (tarmoq, Telegram limiti yoki serveri): keyinroq qayta urinib ko'rish kerak."""
     javob = xabar_yubor(chat_id, matn, klaviatura)
+    if javob is None:
+        return False  # Telegram'ga ulanib bo'lmadi (tarmoq, timeout)
+    if javob.get('ok'):
+        return True
+    kod = javob.get('error_code')
     # 403: foydalanuvchi botni bloklagan yoki o'chirib yuborgan. Keyingi safar urinib o'tirmaymiz.
-    if javob and not javob.get('ok') and javob.get('error_code') == 403:
+    if kod == 403:
         User.objects.filter(pk=user_id, telegram_chat_id=chat_id).update(telegram_chat_id=None)
         logger.info("Foydalanuvchi %s botni bloklagan: Telegram uzildi", user_id)
+        return True
+    # 429: juda ko'p xabar (Telegram limiti), 5xx: Telegram serverida muammo — vaqtinchalik
+    if kod == 429 or (kod or 0) >= 500:
+        return False
+    # Qolgan xatolar (400: noto'g'ri chat va h.k.) qayta yuborilsa ham tuzalmaydi
+    return True
 
 
 def yubor(user, matn):
@@ -50,7 +65,9 @@ def yubor(user, matn):
 
     def ishga_tushir():
         if settings.BILDIRISHNOMA_FONDA:
-            threading.Thread(target=_yubor_va_tekshir, args=argumentlar, daemon=True).start()
+            from .tasks import telegram_bildirishnoma
+
+            fonda_bajar(telegram_bildirishnoma, argumentlar, zaxira=_yubor_va_tekshir)
         else:
             _yubor_va_tekshir(*argumentlar)
 

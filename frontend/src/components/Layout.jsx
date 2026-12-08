@@ -59,12 +59,12 @@ export default function Layout() {
             )}
             {user ? (
               <>
-                <span className="foydalanuvchi__ism">
+                <Link to="/parol-ozgartirish" className="foydalanuvchi__ism" title="Parolni o'zgartirish">
                   <span className="avatar avatar--kichik" aria-hidden="true">
                     {boshHarflar(`${user.first_name ?? ''} ${user.last_name ?? ''}`)}
                   </span>
                   {user.first_name || user.telefon}
-                </span>
+                </Link>
                 <button type="button" className="tugma tugma--matn" onClick={chiqishniBosish}>Chiqish</button>
               </>
             ) : (
@@ -97,6 +97,7 @@ export default function Layout() {
             <Link to="/">Usta topish</Link>
             <Link to="/arizalarim">Arizalarim</Link>
             <Link to="/sevimlilar">Saqlangan ustalar</Link>
+            {user && <Link to="/parol-ozgartirish">Parolni o'zgartirish</Link>}
           </nav>
           <nav className="pastki__ustun" aria-label="Ustalar uchun">
             <h2>Ustalarga</h2>
