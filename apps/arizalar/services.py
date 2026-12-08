@@ -20,7 +20,6 @@ def tarixga_yoz(ariza, yangi_status, *, eski_status='', kim=None, izoh=''):
 
 
 @transaction.atomic
-@transaction.atomic
 def ariza_yaratish(*, rasmlar=(), **malumot):
     # Avval hamma rasm tayyorlanadi: bittasi buzuq bo'lsa, ariza ham yaratilmaydi
     tayyor = [saqlashga_tayyorla(rasm) for rasm in rasmlar]

@@ -9,3 +9,6 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Lokal http://localhost: refresh cookie HTTPS talab qilmasin
+REFRESH_COOKIE_SECURE = False

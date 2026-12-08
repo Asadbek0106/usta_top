@@ -15,3 +15,10 @@ htmlcov/
 
 # Claude yordamchi fayllari (skrinshotlar, vaqtinchalik arxivlar)
 Claude outputs/
+
+# Celery Beat jadval holati
+celerybeat-schedule*
+
+# Lokal AI muharrir sozlamalari va skill'lar (har kimning o'zida)
+.claude/
+skills-lock.json

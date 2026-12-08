@@ -1,3 +1,32 @@
+# Backend servislari (web, celery_worker, celery_beat) uchun umumiy sozlamalar: bitta image, bitta baza va Redis.
+# Maxfiy kalitlar (Telegram, Anthropic) bu yerga yozilmaydi va hamma servisga birdaniga berilmaydi:
+# har bir servis faqat o'ziga kerakli kalitni oladi. Qiymatlar loyiha papkasidagi .env faylidan olinadi
+# (docker compose ${...} o'rniga .env'dagi qiymatni o'zi qo'yadi; .env bo'lmasa — bo'sh, ya'ni o'chiq).
+x-backend-env: &backend-env
+  SECRET_KEY: faqat-lokal-sinov-uchun-kalit-productionda-almashtiring-1234567890
+  DATABASE_URL: postgres://usta:usta@db:5432/usta
+  # Redis: 0-baza — kesh (so'rovlar cheklovi), 1-baza — Celery vazifalar navbati
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/1
+  ALLOWED_HOSTS: localhost,127.0.0.1,web
+  HTTPS: "False"
+  LOG_LEVEL: INFO
+  # Lokalda Cloudflare yo'q: mijoz IP'si faqat REMOTE_ADDR'dan olinadi. Aks holda har kim True-Client-IP
+  # sarlavhasini o'zi yozib, IP bo'yicha login cheklovini chetlab o'tardi.
+  KLIENT_IP_SARLAVHALARI: ""
+
+x-backend: &backend
+  build: .
+  volumes:
+    # Yuklangan rasmlar container qayta yaratilganda yo'qolmasligi uchun
+    - media_data:/app/media
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
 services:
   db:
     image: postgres:17-alpine
@@ -16,32 +45,75 @@ services:
       retries: 10
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    # appendonly: navbatdagi vazifalar Redis qayta ishga tushganda ham saqlanib qoladi
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   web:
-    build: .
+    <<: *backend
+    environment:
+      <<: *backend-env
+      # Sayt: telefonni tasdiqlash (bot) va AI yordamchi javoblari shu yerda tayyorlanadi
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      ADMIN_TELEGRAM: ${ADMIN_TELEGRAM:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     command: >
       sh -c "python manage.py migrate --noinput &&
              exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"
-    environment:
-      SECRET_KEY: faqat-lokal-sinov-uchun-kalit-productionda-almashtiring-1234567890
-      DATABASE_URL: postgres://usta:usta@db:5432/usta
-      ALLOWED_HOSTS: localhost,127.0.0.1,web
-      HTTPS: "False"
-      LOG_LEVEL: INFO
-    volumes:
-      # Yuklangan rasmlar container qayta yaratilganda yo'qolmasligi uchun
-      - media_data:/app/media
     ports:
       - "8000:8000"
-    depends_on:
-      db:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
-    restart: unless-stopped
+
+  # Fon vazifalari: Telegram bildirishnomalari (xato bo'lsa qayta urinadi) va rejali vazifalar
+  celery_worker:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      # Worker bildirishnomalar va AI javoblarini yuboradi: Telegram va Anthropic kalitlari kerak
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      ADMIN_TELEGRAM: ${ADMIN_TELEGRAM:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    command: celery -A config worker -Q celery,ai -l info --concurrency 2
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy  # migratsiyalar web'da bajarilib bo'lsin
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+
+  # Jadval bo'yicha vazifalarni navbatga qo'yadi (CELERY_BEAT_SCHEDULE). Faqat BITTA nusxada ishlashi shart:
+  # ikkita beat bo'lsa, har bir vazifa ikki marta bajariladi.
+  celery_beat:
+    <<: *backend
+    # Beat faqat vazifalarni navbatga qo'yadi, o'zi hech kimga xabar yubormaydi: maxfiy kalitlar berilmaydi
+    environment: *backend-env
+    # Jadval holati fayli: oxirgi marta qachon ishga tushgani (app foydalanuvchisi /tmp'ga yoza oladi)
+    command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+    volumes: []
 
   frontend:
     image: node:22-alpine
@@ -65,5 +137,6 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   media_data:
   frontend_node_modules:

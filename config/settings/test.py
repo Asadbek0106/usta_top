@@ -6,6 +6,7 @@ import os
 os.environ.setdefault('SECRET_KEY', 'faqat-testlar-uchun-maxfiy-kalit-0123456789abcdef')
 
 from .base import *  # noqa: E402,F403
+from .base import env  # noqa: E402
 
 DEBUG = False
 
@@ -13,11 +14,10 @@ DEBUG = False
 # MD5 bilan testlar bir necha barobar tezroq ishlaydi.
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
+# Odatda xotiradagi SQLite (tez). CI'da esa TEST_DATABASE_URL orqali haqiqiy PostgreSQL beriladi:
+# select_for_update (bir vaqtdagi so'rovlardan himoya) va CHECK cheklovlari SQLite'da to'liq sinalmaydi.
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': ':memory:',
-    },
+    'default': env.db('TEST_DATABASE_URL', default='sqlite://:memory:'),
 }
 
 MAILERS = {
@@ -42,3 +42,10 @@ ANTHROPIC_API_KEY = ''  # AI testlari Claude'ni mock qiladi va kalitni o'zi bera
 ADMIN_TELEGRAM = ''
 BOT_NOMI = 'Usta'
 KLIENT_IP_SARLAVHALARI = []  # .env'dagi qiymatga bog'liq bo'lmasin
+
+# Testlar Redis va Celery broker'iga bog'liq emas (.env'da REDIS_URL bo'lsa ham)
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+CELERY_BROKER_URL = 'memory://'
+CELERY_YOQILGAN = False  # Celery'ni tekshiradigan testlar override_settings orqali o'zi yoqadi
+CELERY_TASK_ALWAYS_EAGER = True  # .delay() chaqirilsa, vazifa shu joyning o'zida bajariladi
+CELERY_TASK_EAGER_PROPAGATES = True

@@ -1,0 +1,17 @@
+# Repozitoriyda barcha matnli fayllar LF bilan saqlanadi. Windows'da tahrirlanganda CRLF'ga aylangan
+# fayllar endi "o'zgargan" bo'lib ko'rinmaydi.
+* text=auto eol=lf
+
+# Windows buyruq fayllari CRLF bilan qolsin
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Ikkilik fayllar
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.mo binary
+*.woff2 binary

@@ -300,3 +300,48 @@ class AiOchiqEmasTest(BaseAPITestCase):
         self.assertNotIn('ustani topishga yordam', matn)
         self.assertTrue(klaviatura['keyboard'][0][0]['request_contact'])
         self.assertFalse(SuhbatXabari.objects.exists())
+
+
+class AsbobAPITest(BaseAPITestCase):
+    """AI asboblarining HTTP ko'rinishi (MCP server shu endpoint'lardan foydalanadi)."""
+
+    QIDIRUV = '/api/v1/yordamchi/ustalarni-qidir/'
+
+    def setUp(self):
+        super().setUp()
+        self.usta.tavsif = "Tajribali santexnik, qo'ng'iroq qiling: +998 90 123 45 67"
+        self.usta.save()
+
+    def test_qidiruv_ommaviy_va_telefonsiz(self):
+        javob = self.client.get(self.QIDIRUV, {'kategoriya': 'santexnik'})
+        self.assertEqual(javob.status_code, 200)
+        self.assertEqual(javob.data['jami_topildi'], 2)
+        self.assertNotIn('telefon', str(javob.data))
+        self.assertNotIn('+99890', str(javob.data).replace(' ', ''))
+
+    def test_qidiruv_parametrlari_tekshiriladi(self):
+        notogri = ({}, {'kategoriya': 'santexnik', 'saralash': 'xato'}, {'kategoriya': 'santexnik', 'narx_max': 0})
+        for parametr in notogri:
+            with self.subTest(parametr=parametr):
+                self.assertEqual(self.client.get(self.QIDIRUV, parametr).status_code, 400)
+
+    def test_qidiruv_narx_va_shahar_filtri(self):
+        javob = self.client.get(self.QIDIRUV, {'kategoriya': 'santexnik', 'shahar': 'Samarqand'})
+        self.assertEqual(javob.data['jami_topildi'], 0)
+        javob = self.client.get(self.QIDIRUV, {'kategoriya': 'santexnik', 'narx_max': 50000})
+        self.assertEqual(javob.data['jami_topildi'], 0)
+
+    def test_nomalum_kategoriya_404_va_royxat(self):
+        javob = self.client.get(self.QIDIRUV, {'kategoriya': 'astronavt'})
+        self.assertEqual(javob.status_code, 404)
+        self.assertIn('kategoriyalar', javob.data)
+
+    def test_usta_haqida_telefon_yashirilgan(self):
+        javob = self.client.get(f'/api/v1/yordamchi/ustalar/{self.usta.pk}/')
+        self.assertEqual(javob.status_code, 200)
+        self.assertIn('[yashirilgan]', javob.data['tavsif'])
+        self.assertNotIn(self.usta.user.telefon, str(javob.data))
+
+    def test_tasdiqlanmagan_usta_korinmaydi(self):
+        usta = usta_yarat('+998900000009', shahar=self.shahar, kategoriyalar=[self.santexnik], tasdiqlangan=False)
+        self.assertEqual(self.client.get(f'/api/v1/yordamchi/ustalar/{usta.pk}/').status_code, 404)

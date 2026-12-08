@@ -5,20 +5,40 @@ from django.conf import settings
 from django.db import transaction
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import generics, serializers, status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
 from apps.core.throttling import SohaCheklov, TelefonCheklov
 
+from .cookie import cookiedagi_refresh, refresh_cookie_ochir, refresh_cookie_qoy
 from .models import TelefonTasdiq
-from .serializers import LoginSerializer, ParolTiklashSerializer, RegisterSerializer, UserSerializer
+from .serializers import (
+    LoginSerializer,
+    ParolOzgartirishSerializer,
+    ParolTiklashSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 from .telegram import update_ni_qayta_ishla, webhook_maxfiy_kalit
 
 logger = logging.getLogger(__name__)
+
+
+def sessiyalarni_yop(user):
+    """Foydalanuvchining barcha refresh tokenlarini qora ro'yxatga qo'shadi (bitta so'rovda).
+
+    Access token muddati qisqa (30 daqiqa): u o'zi eskiradi, refresh orqali yangisini olib bo'lmaydi.
+    """
+    ochiq_tokenlar = OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True)
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token=token) for token in ochiq_tokenlar], ignore_conflicts=True,
+    )
 
 
 def tokenlar(user):
@@ -53,10 +73,9 @@ class RegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        return Response(
-            {'user': UserSerializer(user).data, 'tokens': tokenlar(user)},
-            status=status.HTTP_201_CREATED,
-        )
+        tokens = tokenlar(user)
+        javob = Response({'user': UserSerializer(user).data, 'tokens': tokens}, status=status.HTTP_201_CREATED)
+        return refresh_cookie_qoy(javob, tokens['refresh'])
 
 
 class LoginView(TokenObtainPairView):
@@ -64,6 +83,67 @@ class LoginView(TokenObtainPairView):
     # IP bo'yicha (daqiqasiga 5) va telefon raqam bo'yicha (soatiga 10) — ikkalasi ham
     throttle_classes = [SohaCheklov, TelefonCheklov]
     throttle_scope = 'auth'
+
+    def post(self, request, *args, **kwargs):
+        javob = super().post(request, *args, **kwargs)
+        if javob.status_code == status.HTTP_200_OK:
+            refresh_cookie_qoy(javob, javob.data['refresh'])
+        return javob
+
+
+def _sessiya_tugagan():
+    """Cookie yo'q, eskirgan yoki qora ro'yxatda: 401 va brauzerdagi keraksiz cookie o'chiriladi."""
+    return refresh_cookie_ochir(Response(
+        {'detail': "Sessiya tugagan. Qaytadan kiring.", 'code': 'token_not_valid'},
+        status=status.HTTP_401_UNAUTHORIZED,
+    ))
+
+
+@extend_schema(description=(
+    "Access tokenni yangilash. Brauzer refresh tokenni body'da yubormaydi: u HttpOnly cookie'dan olinadi, "
+    "yangi refresh esa javob body'sida emas, cookie'da qaytadi. Boshqa mijozlar (MCP server) refresh'ni "
+    "avvalgidek body'da yuboradi va body'da oladi."
+))
+class RefreshView(TokenRefreshView):
+    def post(self, request, *args, **kwargs):
+        if request.data.get('refresh'):
+            javob = super().post(request, *args, **kwargs)
+            # Yangi refresh cookie'ga ham yoziladi: eski frontend (refresh localStorage'da) birinchi yangilanishda
+            # cookie'ga o'tadi. MCP server kabi mijozlar cookie'ni e'tiborsiz qoldiradi.
+            if javob.status_code == status.HTTP_200_OK and 'refresh' in javob.data:
+                refresh_cookie_qoy(javob, javob.data['refresh'])
+            return javob
+
+        token = cookiedagi_refresh(request)
+        if not token:
+            return _sessiya_tugagan()
+        serializer = self.get_serializer(data={'refresh': token})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, AuthenticationFailed):
+            return _sessiya_tugagan()
+        malumot = dict(serializer.validated_data)
+        yangi_refresh = malumot.pop('refresh', None)  # ROTATE_REFRESH_TOKENS: har safar yangisi beriladi
+        javob = Response(malumot, status=status.HTTP_200_OK)
+        return refresh_cookie_qoy(javob, yangi_refresh) if yangi_refresh else javob
+
+
+class LogoutView(TokenBlacklistView):
+    """Chiqish: refresh token qora ro'yxatga qo'shiladi, brauzerdagi cookie o'chiriladi."""
+
+    def post(self, request, *args, **kwargs):
+        if request.data.get('refresh'):
+            javob = super().post(request, *args, **kwargs)
+            return refresh_cookie_ochir(javob)
+
+        token = cookiedagi_refresh(request)
+        if token:
+            serializer = self.get_serializer(data={'refresh': token})
+            try:
+                serializer.is_valid(raise_exception=True)
+            except (TokenError, AuthenticationFailed):
+                pass  # allaqachon eskirgan yoki qora ro'yxatda: chiqish baribir muvaffaqiyatli
+        return refresh_cookie_ochir(Response({}, status=status.HTTP_200_OK))
 
 
 class ParolTiklashView(APIView):
@@ -92,9 +172,43 @@ class ParolTiklashView(APIView):
             user.save(update_fields=['password'])
             TelefonTasdiq.objects.filter(pk=serializer.validated_data['tasdiq'].pk).update(ishlatilgan=True)
             # Parol o'g'irlangan bo'lishi mumkin: boshqa qurilmalardagi barcha sessiyalar yopiladi
-            for token in OutstandingToken.objects.filter(user=user).exclude(blacklistedtoken__isnull=False):
-                BlacklistedToken.objects.get_or_create(token=token)
+            sessiyalarni_yop(user)
         return Response({'detail': "Parol yangilandi. Endi yangi parol bilan kiring."})
+
+
+class ParolOzgartirishView(APIView):
+    """Tizimga kirgan foydalanuvchi parolini o'zgartiradi (eski parolni bilishi shart).
+
+    Boshqa qurilmalardagi sessiyalar yopiladi, shu qurilma uchun esa yangi tokenlar qaytariladi.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [SohaCheklov]
+    throttle_scope = 'auth'  # eski parolni terib topishdan himoya
+
+    @extend_schema(
+        request=ParolOzgartirishSerializer,
+        responses=inline_serializer(
+            name='ParolOzgartirishJavob',
+            fields={
+                'detail': serializers.CharField(),
+                'tokens': inline_serializer(
+                    name='YangiTokenlar',
+                    fields={'access': serializers.CharField(), 'refresh': serializers.CharField()},
+                ),
+            },
+        ),
+    )
+    def post(self, request):
+        serializer = ParolOzgartirishSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        with transaction.atomic():
+            user.set_password(serializer.validated_data['password'])
+            user.save(update_fields=['password'])
+            sessiyalarni_yop(user)
+        tokens = tokenlar(user)
+        return refresh_cookie_qoy(Response({'detail': "Parol o'zgartirildi.", 'tokens': tokens}), tokens['refresh'])
 
 
 class MeView(generics.RetrieveUpdateAPIView):
